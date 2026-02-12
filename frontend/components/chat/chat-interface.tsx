@@ -59,7 +59,7 @@ async function fetchAuthenticatedUserId(): Promise<string | null> {
 
 
 export function ChatInterface({ fullPage = false, hideHeader = false }: { fullPage?: boolean; hideHeader?: boolean }) {
-    const { isOpen, closeChat } = useChat();
+    const { isOpen, closeChat, pendingActionPlan, consumePendingActionPlan } = useChat();
     const [isExpanded, setIsExpanded] = useState(false);
     const [messages, setMessages] = useState<Message[]>([]);
     const [input, setInput] = useState("");
@@ -419,11 +419,12 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
         return () => window.removeEventListener("chat:analyze-batch", handleBatchEvent as unknown as EventListener);
     }, [userId, sessionId]);
 
-    // Listener para plano de ação (vindo do modal de alertas)
+    // Consumir plano de ação pendente do contexto (vindo do modal de alertas)
     useEffect(() => {
-        const handleActionPlanEvent = async (e: CustomEvent) => {
-            const data = e.detail;
+        if (!pendingActionPlan) return;
 
+        const processActionPlan = async () => {
+            const data = consumePendingActionPlan();
             if (!data) return;
 
             // Adiciona mensagem do usuário
@@ -463,9 +464,8 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
             }
         };
 
-        window.addEventListener("chat:send-action-plan", handleActionPlanEvent as unknown as EventListener);
-        return () => window.removeEventListener("chat:send-action-plan", handleActionPlanEvent as unknown as EventListener);
-    }, [userId, sessionId]);
+        processActionPlan();
+    }, [pendingActionPlan]);
 
     // Listener para campanhas geradas
     useEffect(() => {

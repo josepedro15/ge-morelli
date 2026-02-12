@@ -1,8 +1,8 @@
 "use client";
 
-import { createContext, useContext, useState, ReactNode } from "react";
+import { createContext, useContext, useState, useCallback, ReactNode } from "react";
 
-interface ActionPlanData {
+export interface ActionPlanData {
     action: string;
     alertType: string;
     alertLabel: string;
@@ -19,12 +19,15 @@ interface ChatContextType {
     closeChat: () => void;
     sendProductMessage: (product: any) => void;
     sendActionPlanMessage: (data: ActionPlanData) => void;
+    pendingActionPlan: ActionPlanData | null;
+    consumePendingActionPlan: () => ActionPlanData | null;
 }
 
 const ChatContext = createContext<ChatContextType | undefined>(undefined);
 
 export function ChatProvider({ children }: { children: ReactNode }) {
     const [isOpen, setIsOpen] = useState(false);
+    const [pendingActionPlan, setPendingActionPlan] = useState<ActionPlanData | null>(null);
 
     const toggleChat = () => setIsOpen(prev => !prev);
     const openChat = () => setIsOpen(true);
@@ -39,20 +42,24 @@ export function ChatProvider({ children }: { children: ReactNode }) {
         }
     };
 
-    const sendActionPlanMessage = (data: ActionPlanData) => {
+    const sendActionPlanMessage = useCallback((data: ActionPlanData) => {
+        // Armazena o payload pendente e abre o chat
+        setPendingActionPlan(data);
         setIsOpen(true);
-        // Dispara evento para o ChatInterface processar
-        // Usa setTimeout para garantir que o chat esteja montado
-        if (typeof window !== "undefined") {
-            setTimeout(() => {
-                const event = new CustomEvent("chat:send-action-plan", { detail: data });
-                window.dispatchEvent(event);
-            }, 100);
-        }
-    };
+    }, []);
+
+    const consumePendingActionPlan = useCallback(() => {
+        const data = pendingActionPlan;
+        setPendingActionPlan(null);
+        return data;
+    }, [pendingActionPlan]);
 
     return (
-        <ChatContext.Provider value={{ isOpen, toggleChat, openChat, closeChat, sendProductMessage, sendActionPlanMessage }}>
+        <ChatContext.Provider value={{
+            isOpen, toggleChat, openChat, closeChat,
+            sendProductMessage, sendActionPlanMessage,
+            pendingActionPlan, consumePendingActionPlan
+        }}>
             {children}
         </ChatContext.Provider>
     );
