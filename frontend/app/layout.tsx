@@ -4,6 +4,7 @@ import "./globals.css";
 import { ChatProvider } from "@/contexts/ChatContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { BranchProvider } from "@/contexts/BranchContext";
+import { SidebarProvider } from "@/contexts/SidebarContext";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -32,11 +33,13 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <ThemeProvider>
-          <BranchProvider>
-            <ChatProvider>
-              {children}
-            </ChatProvider>
-          </BranchProvider>
+          <SidebarProvider>
+            <BranchProvider>
+              <ChatProvider>
+                {children}
+              </ChatProvider>
+            </BranchProvider>
+          </SidebarProvider>
         </ThemeProvider>
       </body>
     </html>

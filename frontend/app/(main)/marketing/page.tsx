@@ -92,7 +92,7 @@ export default function CampaignHistoryPage() {
                                 </div>
                             </div>
                             <button
-                                onClick={() => router.push('/chat')}
+                                onClick={() => router.push('/marketing/new')}
                                 className="flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 rounded-xl bg-gradient-to-r from-purple-500 to-pink-600 text-white font-medium text-sm hover:opacity-90 transition-opacity shadow-lg shadow-purple-500/25 w-full sm:w-auto"
                             >
                                 <Plus size={18} />

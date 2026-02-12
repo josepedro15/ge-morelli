@@ -299,8 +299,21 @@ export function ChatInterface({ fullPage = false, hideHeader = false }: { fullPa
             if (data.is_dashboard_analysis) {
                 const capital = data.financeiro?.total_estoque || 0;
                 const nivelServico = data.risco?.share_audavel || 0;
+                const rupturas = data.risco?.itens_ruptura || 0;
+                const excessos = data.risco?.itens_excesso || 0;
+                const shareRuptura = data.risco?.share_ruptura || 0;
+                const totalSkus = data.financeiro?.total_skus || 0;
 
-                prompt = `Analise o estado geral do meu estoque atual. Tenho ${data.risco?.itens_ruptura || 0} itens em ruptura, ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(capital)} em capital investido e nível de serviço de ${nivelServico.toFixed(1)}%. O que devo priorizar?`;
+                prompt = `Faça uma análise executiva completa do meu estoque.
+
+RESUMO:
+- ${rupturas} itens em ruptura (${shareRuptura.toFixed(1)}% do estoque)
+- ${excessos} itens em excesso
+- ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(capital)} de capital investido
+- Nível de serviço: ${nivelServico.toFixed(1)}%
+- Total de SKUs ativos: ${totalSkus}
+
+Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 3 ações prioritárias que devo tomar AGORA?`;
             } else {
                 prompt = `Explique por que o sistema sugeriu comprar ${data.quantidade_sugerida || data.sugestao || 0} un do produto "${data.nome_produto || data.nome}" (SKU: ${data.codigo_produto || data.sku}).`;
             }
@@ -1196,11 +1209,11 @@ export function ChatInterface({ fullPage = false, hideHeader = false }: { fullPa
                     {messages.length <= 1 && !isLoading && (
                         <div className="flex flex-wrap gap-2 mb-3 justify-center">
                             {[
-                                { emoji: "📦", text: "Qual o estoque de cimento?" },
-                                { emoji: "💰", text: "Qual o valor da argamassa?" },
-                                { emoji: "🎯", text: "Como criar uma campanha?" },
+                                { emoji: "📦", text: "Qual o estoque de rolamentos?" },
+                                { emoji: "💰", text: "Quais produtos estão em ruptura?" },
+                                { emoji: "🎯", text: "Produtos Curva A com estoque baixo?" },
                                 { emoji: "🛒", text: "Ajuda com pedido de compras" },
-                                { emoji: "🔥", text: "Como fazer queima de estoque?" },
+                                { emoji: "🔥", text: "Quais itens preciso comprar urgente?" },
                             ].map((action, idx) => (
                                 <button
                                     key={idx}

@@ -64,17 +64,55 @@ export async function sendMessage(
                         role: m.role as 'user' | 'assistant',
                         content: m.content
                     })),
-                    { role: 'user' as const, content: message }
                 ];
 
+                // Se for análise do dashboard, injetar dados ricos no contexto
+                if (product_data?.is_dashboard_analysis) {
+                    const dashboardContext = `[CONTEXTO DASHBOARD - DADOS REAIS DO SISTEMA]
+FINANCEIRO:
+- Valor em Estoque: R$ ${product_data.financeiro?.total_estoque?.toLocaleString('pt-BR') || '0'}
+- Receita Potencial: R$ ${product_data.financeiro?.receita_potencial?.toLocaleString('pt-BR') || '0'}
+- Lucro Projetado: R$ ${product_data.financeiro?.lucro_projetado?.toLocaleString('pt-BR') || '0'}
+- Margem Média: ${product_data.financeiro?.margem_media?.toFixed(1) || '0'}%
+- Total SKUs: ${product_data.financeiro?.total_skus || 0}
+
+RISCO:
+- Itens em Ruptura: ${product_data.risco?.itens_ruptura || 0}
+- Itens em Excesso: ${product_data.risco?.itens_excesso || 0}
+- Share de Ruptura: ${product_data.risco?.share_ruptura?.toFixed(1) || '0'}%
+- Share Saudável: ${product_data.risco?.share_audavel?.toFixed(1) || '0'}%
+
+TOP RUPTURAS CRÍTICAS:
+${(product_data.top_oportunidades?.rupturas_criticas || []).map((item: any) => `- SKU ${item.sku}: ${item.nome} (perda diária: R$ ${item.perda_diaria?.toLocaleString('pt-BR') || '0'})`).join('\n')}
+
+TOP EXCESSOS (CAPITAL PARADO):
+${(product_data.top_oportunidades?.excessos_travados || []).map((item: any) => `- SKU ${item.sku}: ${item.nome} (capital parado: R$ ${item.capital_parado?.toLocaleString('pt-BR') || '0'})`).join('\n')}
+
+DISTRIBUIÇÃO DE STATUS:
+${(product_data.distribuicao_status || []).map((s: any) => `- ${s.name || s.status}: ${s.value || s.count} itens`).join('\n')}
+
+INSTRUÇÃO: Você já possui TODOS os dados acima. NÃO chame analyzeStock. Faça uma análise executiva direta usando esses dados. Identifique onde a empresa está perdendo dinheiro (ruptura) e onde tem capital parado (excesso). Sugira ações corretivas imediatas com prioridades claras.`;
+
+                    messagesWithHistory.push({
+                        role: 'user' as const,
+                        content: dashboardContext
+                    });
+                    console.log(`[Chat Action] Dashboard analysis: dados injetados no contexto`);
+                }
+
+                messagesWithHistory.push({ role: 'user' as const, content: message });
+
                 console.log(`[Chat Action] Enviando ${messagesWithHistory.length} mensagens para o modelo`);
+
+                // Para análise de dashboard, não usar tools (dados já fornecidos)
+                const useTools = product_data?.is_dashboard_analysis ? undefined : tools;
 
                 const result = await generateText({
                     model: getGeminiModel(modelName) as any,
                     system: systemPrompt,
                     messages: messagesWithHistory,
-                    tools: tools as any,
-                    maxSteps: 10,
+                    tools: useTools as any,
+                    maxSteps: product_data?.is_dashboard_analysis ? 1 : 10,
                 } as any);
 
                 if (result.text && result.text.length > 0) {

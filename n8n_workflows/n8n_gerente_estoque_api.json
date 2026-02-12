@@ -1,5 +1,4 @@
 {
-  "name": "Gerente de Estoque - API SIGER",
   "nodes": [
     {
       "parameters": {
@@ -10,29 +9,40 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
-        1600,
-        300
+        200,
+        0
       ],
-      "id": "webhook-gerente-estoque",
+      "id": "aa000001-0001-4000-8000-000000000001",
       "name": "Webhook Gerente Estoque",
       "webhookId": "gerente-estoque-001"
     },
     {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        200
+      ],
+      "id": "aa000001-0001-4000-8000-000000000002",
+      "name": "Teste Manual"
+    },
+    {
       "parameters": {
-        "jsCode": "// =============================================\n// CONFIGURAÇÕES DO WORKFLOW\n// =============================================\n\nconst hoje = new Date();\nconst brasil = new Date(hoje.getTime() - (3 * 60 * 60 * 1000)); // UTC-3\n\nfunction formatDate(date) {\n    const d = date.getDate().toString().padStart(2, '0');\n    const m = (date.getMonth() + 1).toString().padStart(2, '0');\n    const y = date.getFullYear();\n    return `${d}/${m}/${y}`;\n}\n\nfunction subtractDays(date, days) {\n    const result = new Date(date);\n    result.setDate(result.getDate() - days);\n    return result;\n}\n\nconst data_fim = formatDate(brasil);\nconst data_inicio_60d = formatDate(subtractDays(brasil, 60));\nconst data_inicio_30d = formatDate(subtractDays(brasil, 30));\n\nreturn [{\n    json: {\n        api_token: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXlsb2FkIjp7ImNvZGlnb0NsaWVudGUiOjM0NDgsInNlcXVlbmNpYUluc3RhbGFjYW8iOjAsImNvbnRleHRvIjoiUk9MQU1BSVMgLSBJQSJ9fQ.Opp3IOWGIn5JEYk7x3evpkmAU5nMYPHSQKSa2FylSfg',\n        organization: 'ROL',\n        data_fim: data_fim,\n        data_inicio_60d: data_inicio_60d,\n        data_inicio_30d: data_inicio_30d,\n        cfops_venda: [5102, 5405, 6102, 6405]\n    }\n}];"
+        "jsCode": "const hoje = new Date();\nconst fmt = (d) => `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;\nconst d60 = new Date(hoje); d60.setDate(d60.getDate() - 60);\nreturn [{ json: {\n  api_token: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJwYXlsb2FkIjp7ImNvZGlnb0NsaWVudGUiOjM0NDgsInNlcXVlbmNpYUluc3RhbGFjYW8iOjAsImNvbnRleHRvIjoiUk9MQU1BSVMgLSBJQSJ9fQ.Opp3IOWGIn5JEYk7x3evpkmAU5nMYPHSQKSa2FylSfg',\n  organization: 'ROL',\n  data_fim: fmt(hoje),\n  data_inicio_60d: fmt(d60)\n}}];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1840,
-        300
+        480,
+        100
       ],
-      "id": "config-node",
+      "id": "aa000001-0001-4000-8000-000000000003",
       "name": "Config"
     },
     {
       "parameters": {
-        "url": "=https://api.siger.com.br/api/v1/get-list?organization={{ $json.organization }}&entity=accumulatedStock&size=5000&fields=productID,product.code,product.description,product.salePrice,product.acquisitionCost,product.stockMinimumQuantity,product.unitMeasure.unit,physicalQuantity,reservedQuantity,stockLocation.description",
+        "url": "=https://api.siger.com.br/api/v1/get-list?organization=ROL&entity=accumulatedStock&size=5000&fields=productID,product.code,product.description,product.salePrice,product.acquisitionCost,product.stockMinimumQuantity,product.unitMeasure.unit,physicalQuantity,reservedQuantity,stockLocation.description",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -49,15 +59,15 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2120,
-        180
+        780,
+        -400
       ],
-      "id": "get-produtos",
+      "id": "aa000001-0001-4000-8000-000000000004",
       "name": "GET Estoque"
     },
     {
       "parameters": {
-        "url": "=https://api.siger.com.br/api/v1/get-list?organization={{ $json.organization }}&entity=invoiceItems&size=10000&fields=productID,product.code,product.description,quantity,price,invoice.billingDate,invoice.positionInvoice,cfopCode.cfopCode&search=invoice.billingDate GTE \"{{ $json.data_inicio_60d }}\" AND invoice.billingDate LTE \"{{ $json.data_fim }}\" AND invoice.positionInvoice EQ 3",
+        "url": "=https://api.siger.com.br/api/v1/get-list?organization=ROL&entity=invoiceItems&size=10000&fields=productID,product.code,product.description,quantity,price,totalNetAmount,invoice.billingDate,invoice.positionInvoice,invoice.customerID,invoice.customer.code,invoice.customer.name,cfopCode.cfopCode&search=invoice.billingDate GTE \"{{ $json.data_inicio_60d }}\" AND invoice.billingDate LTE \"{{ $json.data_fim }}\" AND invoice.positionInvoice EQ 3",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -74,42 +84,168 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2120,
-        420
+        780,
+        -200
       ],
-      "id": "get-vendas-60d",
-      "name": "GET Vendas 60d"
+      "id": "aa000001-0001-4000-8000-000000000005",
+      "name": "GET Notas Fiscais 60d"
     },
     {
       "parameters": {
-        "numberInputs": 2
+        "url": "=https://api.siger.com.br/api/v1/get-list?organization=ROL&entity=financialDocument&size=2000&fields=documentNumber,entryDate,amount,representative.code,representative.description,documentType&search=entryDate GTE \"{{ $json.data_inicio_60d }}\" AND entryDate LTE \"{{ $json.data_fim }}\" AND documentType EQ \"D\"",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.api_token }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
       },
-      "type": "n8n-nodes-base.merge",
-      "typeVersion": 3,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
-        2400,
-        300
+        780,
+        0
       ],
-      "id": "merge-dados",
-      "name": "Merge Dados"
+      "id": "aa000001-0001-4000-8000-000000000006",
+      "name": "GET Devoluções"
     },
     {
       "parameters": {
-        "jsCode": "// =============================================\n// GERENTE DE ESTOQUE - PROCESSAMENTO COMPLETO\n// Replica todos os cálculos do SQL original\n// Usando entity: accumulatedStock\n// =============================================\n\nconst config = $('Config').first().json;\nconst estoqueRaw = $('GET Estoque').first().json.content || [];\nconst vendasRaw = $('GET Vendas 60d').first().json.content || [];\n\n// CFOPs de venda válidos\nconst CFOPS_VENDA = config.cfops_venda || [5102, 5405, 6102, 6405];\n\n// =============================================\n// FUNÇÕES AUXILIARES\n// =============================================\n\nfunction parseDate(str) {\n    if (!str) return null;\n    const [d, m, y] = str.split('/').map(Number);\n    return new Date(y, m - 1, d);\n}\n\nfunction getHojeBrasil() {\n    const now = new Date();\n    const brasil = new Date(now.getTime() - (3 * 60 * 60 * 1000));\n    brasil.setHours(0, 0, 0, 0);\n    return brasil;\n}\n\nfunction daysDiff(date1, date2) {\n    const d1 = new Date(date1);\n    const d2 = new Date(date2);\n    d1.setHours(0, 0, 0, 0);\n    d2.setHours(0, 0, 0, 0);\n    return Math.floor((d2 - d1) / (1000 * 60 * 60 * 24));\n}\n\nfunction round(value, decimals = 2) {\n    return Math.round(value * Math.pow(10, decimals)) / Math.pow(10, decimals);\n}\n\nconst hoje = getHojeBrasil();\nconst data30dAtras = new Date(hoje);\ndata30dAtras.setDate(data30dAtras.getDate() - 30);\n\n// =============================================\n// 1. CRIAR MAPA DE PRODUTOS COM ESTOQUE\n// (usando accumulatedStock)\n// =============================================\n\nconst produtos = {};\n\nfor (const item of estoqueRaw) {\n    const id = item.product?.code || item.productID;\n    if (!id) continue;\n    \n    // Estoque livre = físico - reservado\n    const estoqueAtual = (Number(item.physicalQuantity) || 0) - (Number(item.reservedQuantity) || 0);\n    \n    // Agrupar por produto (pode ter múltiplos locais)\n    if (!produtos[id]) {\n        produtos[id] = {\n            id_produto: id,\n            produto_descricao: (item.product?.description || '').trim(),\n            estoque_atual: 0,\n            preco: Number(item.product?.salePrice) || 0,\n            custo: Number(item.product?.acquisitionCost) || 0,\n            unidade: item.product?.unitMeasure?.unit || 'UN',\n            estoque_minimo: Number(item.product?.stockMinimumQuantity) || 0,\n            // Campos de vendas (serão preenchidos)\n            qtd_vendida_60d: 0,\n            faturamento_60d: 0,\n            ultima_venda: null,\n            vendas_30d_atual: 0,\n            vendas_30d_anterior: 0,\n            faturamento_30d_atual: 0,\n            faturamento_30d_anterior: 0\n        };\n    }\n    \n    // Somar estoque de todos os locais\n    produtos[id].estoque_atual += estoqueAtual;\n}\n\n// =============================================\n// 2. PROCESSAR VENDAS E AGREGAR POR PRODUTO\n// =============================================\n\nfor (const v of vendasRaw) {\n    const cfop = Number(String(v.cfopCode?.cfopCode || v.cfopCode || '').replace(/[^\\d]/g, ''));\n    if (!CFOPS_VENDA.includes(cfop)) continue;\n    \n    const prodId = v.product?.code || v.productID;\n    if (!prodId) continue;\n    \n    const quantidade = Math.abs(Number(v.quantity) || 0);\n    const preco = Number(v.price) || 0;\n    const faturamento = quantidade * preco;\n    const dataVenda = parseDate(v.invoice?.billingDate);\n    \n    // Criar produto se não existir (produto sem estoque mas com venda)\n    if (!produtos[prodId]) {\n        produtos[prodId] = {\n            id_produto: prodId,\n            produto_descricao: (v.product?.description || 'SEM NOME').trim(),\n            estoque_atual: 0,\n            preco: preco,\n            custo: 0,\n            unidade: 'UN',\n            estoque_minimo: 0,\n            qtd_vendida_60d: 0,\n            faturamento_60d: 0,\n            ultima_venda: null,\n            vendas_30d_atual: 0,\n            vendas_30d_anterior: 0,\n            faturamento_30d_atual: 0,\n            faturamento_30d_anterior: 0\n        };\n    }\n    \n    const prod = produtos[prodId];\n    \n    // Acumular vendas 60 dias\n    prod.qtd_vendida_60d += quantidade;\n    prod.faturamento_60d += faturamento;\n    \n    // Última venda\n    if (dataVenda && (!prod.ultima_venda || dataVenda > prod.ultima_venda)) {\n        prod.ultima_venda = dataVenda;\n    }\n    \n    // Separar em períodos (30d atual vs 30d anterior)\n    if (dataVenda && dataVenda >= data30dAtras) {\n        prod.vendas_30d_atual += quantidade;\n        prod.faturamento_30d_atual += faturamento;\n    } else if (dataVenda) {\n        prod.vendas_30d_anterior += quantidade;\n        prod.faturamento_30d_anterior += faturamento;\n    }\n}\n\n// =============================================\n// 3. CALCULAR CURVA ABC\n// =============================================\n\nconst produtosArray = Object.values(produtos);\n\n// Ordenar por faturamento DESC para ABC\nconst produtosOrdenados = [...produtosArray]\n    .filter(p => p.faturamento_60d > 0)\n    .sort((a, b) => b.faturamento_60d - a.faturamento_60d);\n\nconst faturamentoTotal = produtosOrdenados.reduce((sum, p) => sum + p.faturamento_60d, 0);\n\nlet faturamentoAcumulado = 0;\nfor (const p of produtosOrdenados) {\n    faturamentoAcumulado += p.faturamento_60d;\n    const percentualAcumulado = (faturamentoAcumulado / faturamentoTotal) * 100;\n    \n    p.percentual_acumulado_abc = round(percentualAcumulado);\n    \n    if (percentualAcumulado <= 80) {\n        p.classe_abc = 'A';\n    } else if (percentualAcumulado <= 95) {\n        p.classe_abc = 'B';\n    } else {\n        p.classe_abc = 'C';\n    }\n}\n\n// Produtos sem venda = Classe C\nfor (const p of produtosArray) {\n    if (!p.classe_abc) {\n        p.classe_abc = 'C';\n        p.percentual_acumulado_abc = 100;\n    }\n}\n\n// =============================================\n// 4. CALCULAR TODOS OS INDICADORES\n// =============================================\n\nfor (const p of produtosArray) {\n    // MARGEM\n    p.margem_unitaria = round(p.preco - p.custo);\n    p.margem_percentual = p.preco > 0 \n        ? round(((p.preco - p.custo) / p.preco) * 100) \n        : 0;\n    \n    // LUCRO 60 DIAS\n    p.lucro_60d = round(p.margem_unitaria * p.qtd_vendida_60d);\n    \n    // MÉDIA DIÁRIA\n    p.media_diaria_venda = round(p.qtd_vendida_60d / 60);\n    \n    // DIAS DE COBERTURA\n    if (p.qtd_vendida_60d === 0) {\n        p.dias_de_cobertura = 999;\n    } else {\n        p.dias_de_cobertura = round(p.estoque_atual / p.media_diaria_venda, 1);\n    }\n    \n    // STATUS DE RUPTURA\n    if (p.estoque_atual === 0 && p.qtd_vendida_60d > 0) {\n        p.status_ruptura = '🔴 Ruptura';\n    } else if (p.qtd_vendida_60d === 0 || p.dias_de_cobertura > 90) {\n        p.status_ruptura = '⚪ Excesso';\n    } else if (p.dias_de_cobertura < 7) {\n        p.status_ruptura = '🟠 Crítico';\n    } else if (p.dias_de_cobertura <= 15) {\n        p.status_ruptura = '🟡 Atenção';\n    } else if (p.dias_de_cobertura <= 90) {\n        p.status_ruptura = '🟢 Saudável';\n    } else {\n        p.status_ruptura = 'Status Desconhecido';\n    }\n    \n    // GIRO MENSAL\n    p.giro_mensal = p.estoque_atual > 0\n        ? round((p.qtd_vendida_60d / 2) / p.estoque_atual)\n        : 0;\n    \n    // VALOR ESTOQUE\n    p.valor_estoque_custo = round(p.estoque_atual * p.custo);\n    p.valor_estoque_venda = round(p.estoque_atual * p.preco);\n    \n    // SUGESTÃO DE COMPRA (para 60 dias de cobertura)\n    if (p.qtd_vendida_60d === 0) {\n        p.sugestao_compra_60d = 0;\n    } else {\n        p.sugestao_compra_60d = Math.max(0, Math.round((p.media_diaria_venda * 60) - p.estoque_atual));\n    }\n    \n    // TENDÊNCIA\n    if (p.vendas_30d_anterior === 0 && p.vendas_30d_atual > 0) {\n        p.tendencia = '📈 Novo';\n        p.variacao_percentual = 0;\n    } else if (p.vendas_30d_anterior === 0) {\n        p.tendencia = '➡️ Sem histórico';\n        p.variacao_percentual = 0;\n    } else {\n        p.variacao_percentual = round(((p.vendas_30d_atual - p.vendas_30d_anterior) / p.vendas_30d_anterior) * 100, 1);\n        \n        if (p.vendas_30d_atual > p.vendas_30d_anterior * 1.1) {\n            p.tendencia = '📈 Subindo';\n        } else if (p.vendas_30d_atual < p.vendas_30d_anterior * 0.9) {\n            p.tendencia = '📉 Caindo';\n        } else {\n            p.tendencia = '➡️ Estável';\n        }\n    }\n    \n    // DIAS SEM VENDA\n    if (p.ultima_venda) {\n        p.dias_sem_venda = daysDiff(p.ultima_venda, hoje);\n        p.ultima_venda_formatada = p.ultima_venda.toLocaleDateString('pt-BR');\n    } else {\n        p.dias_sem_venda = 999;\n        p.ultima_venda_formatada = null;\n    }\n    \n    // PRIORIDADE DE COMPRA\n    const isRuptura = p.estoque_atual === 0 && p.qtd_vendida_60d > 0;\n    const isCritico = p.dias_de_cobertura < 7;\n    const isAtencao = p.dias_de_cobertura <= 15;\n    \n    if (isRuptura && p.classe_abc === 'A') {\n        p.prioridade_compra = '1-URGENTE';\n    } else if ((isRuptura && p.classe_abc === 'B') || (isCritico && p.classe_abc === 'A')) {\n        p.prioridade_compra = '2-ALTA';\n    } else if (isCritico) {\n        p.prioridade_compra = '3-MEDIA';\n    } else if ((isRuptura && p.classe_abc === 'C') || isAtencao) {\n        p.prioridade_compra = '4-BAIXA';\n    } else {\n        p.prioridade_compra = '5-NENHUMA';\n    }\n    \n    // ALERTA DE ESTOQUE\n    if (p.qtd_vendida_60d === 0 && p.estoque_atual > 0) {\n        p.alerta_estoque = '💀 MORTO';\n    } else if (p.dias_de_cobertura > 365 && p.classe_abc === 'C') {\n        p.alerta_estoque = '🚨 LIQUIDAR';\n    } else if (p.dias_de_cobertura > 365) {\n        p.alerta_estoque = '⚠️ AVALIAR';\n    } else if (p.dias_de_cobertura > 180) {\n        p.alerta_estoque = '📋 ATENÇÃO';\n    } else {\n        p.alerta_estoque = '✅ OK';\n    }\n}\n\n// =============================================\n// 5. GERAR SUMÁRIO POR STATUS\n// =============================================\n\nconst sumarioPorStatus = {};\nfor (const p of produtosArray) {\n    const status = p.status_ruptura;\n    if (!sumarioPorStatus[status]) {\n        sumarioPorStatus[status] = {\n            status_ruptura: status,\n            total_produtos: 0,\n            total_valor_estoque: 0,\n            total_faturamento: 0\n        };\n    }\n    sumarioPorStatus[status].total_produtos += 1;\n    sumarioPorStatus[status].total_valor_estoque += p.valor_estoque_custo;\n    sumarioPorStatus[status].total_faturamento += p.faturamento_60d;\n}\n\n// Ordenar sumário\nconst ordemStatus = ['🔴 Ruptura', '🟠 Crítico', '🟡 Atenção', '🟢 Saudável', '⚪ Excesso'];\nconst sumarioArray = ordemStatus\n    .filter(s => sumarioPorStatus[s])\n    .map(s => ({\n        ...sumarioPorStatus[s],\n        total_valor_estoque: round(sumarioPorStatus[s].total_valor_estoque),\n        total_faturamento: round(sumarioPorStatus[s].total_faturamento)\n    }));\n\n// =============================================\n// 6. RANKING POR STATUS E ORDENAÇÃO\n// =============================================\n\n// Ordenar produtos por status, prioridade, dias cobertura, faturamento\nconst produtosOrdenadosFinal = [...produtosArray].sort((a, b) => {\n    // Status\n    const statusA = ordemStatus.indexOf(a.status_ruptura);\n    const statusB = ordemStatus.indexOf(b.status_ruptura);\n    if (statusA !== statusB) return statusA - statusB;\n    \n    // Prioridade\n    const prioridadeA = parseInt(a.prioridade_compra.charAt(0)) || 5;\n    const prioridadeB = parseInt(b.prioridade_compra.charAt(0)) || 5;\n    if (prioridadeA !== prioridadeB) return prioridadeA - prioridadeB;\n    \n    // Dias de cobertura (menor primeiro)\n    if (a.dias_de_cobertura !== b.dias_de_cobertura) {\n        return a.dias_de_cobertura - b.dias_de_cobertura;\n    }\n    \n    // Faturamento (maior primeiro)\n    return b.faturamento_60d - a.faturamento_60d;\n});\n\n// Adicionar rank por status\nconst rankPorStatus = {};\nfor (const p of produtosOrdenadosFinal) {\n    const status = p.status_ruptura;\n    if (!rankPorStatus[status]) rankPorStatus[status] = 0;\n    rankPorStatus[status]++;\n    p.rank_por_status = rankPorStatus[status];\n}\n\n// =============================================\n// 7. TOTAIS GERAIS\n// =============================================\n\nconst totalGeral = {\n    total_produtos: produtosArray.length,\n    total_com_estoque: produtosArray.filter(p => p.estoque_atual > 0).length,\n    total_com_venda: produtosArray.filter(p => p.qtd_vendida_60d > 0).length,\n    valor_estoque_custo: round(produtosArray.reduce((s, p) => s + p.valor_estoque_custo, 0)),\n    valor_estoque_venda: round(produtosArray.reduce((s, p) => s + p.valor_estoque_venda, 0)),\n    faturamento_60d: round(produtosArray.reduce((s, p) => s + p.faturamento_60d, 0)),\n    lucro_60d: round(produtosArray.reduce((s, p) => s + p.lucro_60d, 0)),\n    qtd_ruptura: produtosArray.filter(p => p.status_ruptura === '🔴 Ruptura').length,\n    qtd_critico: produtosArray.filter(p => p.status_ruptura === '🟠 Crítico').length,\n    qtd_atencao: produtosArray.filter(p => p.status_ruptura === '🟡 Atenção').length,\n    qtd_saudavel: produtosArray.filter(p => p.status_ruptura === '🟢 Saudável').length,\n    qtd_excesso: produtosArray.filter(p => p.status_ruptura === '⚪ Excesso').length\n};\n\n// =============================================\n// 8. RESULTADO FINAL\n// =============================================\n\nreturn [{\n    json: {\n        periodo: {\n            inicio: config.data_inicio_60d,\n            fim: config.data_fim,\n            gerado_em: new Date().toLocaleString('pt-BR')\n        },\n        resumo: totalGeral,\n        sumario_por_status: sumarioArray,\n        produtos: produtosOrdenadosFinal.map(p => ({\n            tipo_registro: 'DETALHE',\n            rank_por_status: p.rank_por_status,\n            id_produto: p.id_produto,\n            produto_descricao: p.produto_descricao,\n            unidade: p.unidade,\n            estoque_atual: p.estoque_atual,\n            estoque_minimo: p.estoque_minimo,\n            preco: p.preco,\n            custo: p.custo,\n            margem_unitaria: p.margem_unitaria,\n            margem_percentual: p.margem_percentual,\n            qtd_vendida_60d: p.qtd_vendida_60d,\n            faturamento_60d: p.faturamento_60d,\n            lucro_60d: p.lucro_60d,\n            media_diaria_venda: p.media_diaria_venda,\n            dias_de_cobertura: p.dias_de_cobertura,\n            status_ruptura: p.status_ruptura,\n            classe_abc: p.classe_abc,\n            percentual_acumulado_abc: p.percentual_acumulado_abc,\n            giro_mensal: p.giro_mensal,\n            valor_estoque_custo: p.valor_estoque_custo,\n            valor_estoque_venda: p.valor_estoque_venda,\n            sugestao_compra_60d: p.sugestao_compra_60d,\n            vendas_periodo_atual: p.vendas_30d_atual,\n            vendas_periodo_anterior: p.vendas_30d_anterior,\n            tendencia: p.tendencia,\n            variacao_percentual: p.variacao_percentual,\n            ultima_venda: p.ultima_venda_formatada,\n            dias_sem_venda: p.dias_sem_venda,\n            prioridade_compra: p.prioridade_compra,\n            alerta_estoque: p.alerta_estoque\n        }))\n    }\n}];"
+        "url": "=https://api.siger.com.br/api/v1/get-list?organization=ROL&entity=purchaseOrder&size=2000&fields=issueDate,supplier.name,supplier.code,purchaseOrderItems",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $json.api_token }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        780,
+        200
+      ],
+      "id": "aa000001-0001-4000-8000-000000000007",
+      "name": "GET Ordens Compra"
+    },
+    {
+      "parameters": {
+        "jsCode": "const devolucoes = $input.first().json.content || [];\nconst ids = new Set();\nfor (const d of devolucoes) {\n    if (d.documentNumber && d.documentNumber > 0) ids.add(d.documentNumber);\n}\nconst arr = Array.from(ids);\nlet q = arr.length > 0 ? `(${arr.map(id => `invoiceNumber.invoiceNumber EQ ${id}`).join(' OR ')})` : '(invoiceNumber.invoiceNumber EQ 0)';\nreturn [{ json: { invoiceSearchQuery: q } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2640,
-        300
+        1060,
+        -60
       ],
-      "id": "processar-calculos",
+      "id": "aa000001-0001-4000-8000-000000000008",
+      "name": "Montar Query Referenciada"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.siger.com.br/api/v1/get-list?organization=ROL&entity=fiscalReferencedInvoices&size=1000&fields=invoiceNumber.invoiceNumber,refInvoiceNumber,refInvoiceDate,postingDate,cfopCode&search={{ $json.invoiceSearchQuery }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $item(\"0\").$node[\"Config\"].json[\"api_token\"] }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1340,
+        -60
+      ],
+      "id": "aa000001-0001-4000-8000-000000000009",
+      "name": "GET Notas Referenciadas"
+    },
+    {
+      "parameters": {
+        "jsCode": "const devolucoes = $item(\"0\").$node[\"GET Devoluções\"].json.content || [];\nconst ids = new Set();\nfor (const d of devolucoes) {\n    if (d.documentNumber && d.documentNumber > 0) ids.add(d.documentNumber);\n}\nconst arr = Array.from(ids);\nlet q = arr.length > 0 ? `(${arr.map(id => `invoiceNumberID EQ ${id}`).join(' OR ')})` : '(invoiceNumberID EQ 0)';\nreturn [{ json: { invoiceSearchQuery: q } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1060,
+        60
+      ],
+      "id": "aa000001-0001-4000-8000-000000000010",
+      "name": "Montar Query Detalhe NF"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.siger.com.br/api/v1/get-list?organization=ROL&entity=invoice&size=5000&fields=code,invoiceNumberID,invoiceSeries,billingDate,positionInvoice,invoiceValue,customerID,invoiceItems.productID,invoiceItems.product.description,invoiceItems.quantity,invoiceItems.price,invoiceItems.totalNetAmount,invoiceItems.cfopCode&search={{ $json.invoiceSearchQuery }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $item(\"0\").$node[\"Config\"].json[\"api_token\"] }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1340,
+        60
+      ],
+      "id": "aa000001-0001-4000-8000-000000000011",
+      "name": "GET Detalhe NF Devolução"
+    },
+    {
+      "parameters": {
+        "numberInputs": 5
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1680,
+        0
+      ],
+      "id": "aa000001-0001-4000-8000-000000000012",
+      "name": "Merge Dados"
+    },
+    {
+      "parameters": {
+        "jsCode": "// ============================================================\n// MOTOR DE CÁLCULO - GERENTE DE ESTOQUE (API SIGER)\n// Pipeline validado: Devoluções + Compras + Trânsito\n// Saída idêntica ao formato Ferragem MV\n// ============================================================\n\nconst estoqueRaw = $('GET Estoque').first().json.content || [];\nconst notasRaw = $('GET Notas Fiscais 60d').first().json.content || [];\nconst ordensRaw = $('GET Ordens Compra').first().json.content || [];\n\n// Devoluções\nconst devData = $('GET Detalhe NF Devolução').first().json;\nlet devItems = [];\nif (devData.content && Array.isArray(devData.content)) {\n    devData.content.forEach(nf => {\n        if (nf.invoiceItems) devItems = devItems.concat(nf.invoiceItems);\n    });\n}\n\nconst CFOPS_VENDA = [5102, 5405, 6102];\nconst CFOPS_COMPRA_ENTRADA = [1102, 2102, 1403, 2403, 1556, 2556, 1101, 2101];\nconst hoje = new Date();\nconst trintaDiasAtras = new Date(); trintaDiasAtras.setDate(hoje.getDate() - 30);\n\n// ===== 1. MAPA DE PRODUTOS (ESTOQUE) =====\nconst produtos = {};\nfor (const item of estoqueRaw) {\n    const pid = item.productID;\n    if (!pid) continue;\n    if (!produtos[pid]) {\n        produtos[pid] = {\n            id_produto: pid,\n            produto_descricao: item.product?.description || 'SEM DESCRIÇÃO',\n            preco: Number(item.product?.salePrice) || 0,\n            custo: Number(item.product?.acquisitionCost) || 0,\n            estoque_atual: 0,\n            fornecedores: {},\n            vendas_60d_qtd: 0, vendas_60d_valor: 0,\n            vendas_30d_atual: 0, vendas_30d_anterior: 0,\n            devolucoes_60d_qtd: 0, devolucoes_60d_valor: 0,\n            ultima_venda: null,\n            transito_qtd: 0, transito_pedidos: 0, transito_fornecedores: new Set(),\n            transito_data_mais_antiga: null\n        };\n    }\n    produtos[pid].estoque_atual += Number(item.physicalQuantity) || 0;\n}\n\n// ===== 2. PROCESSAR NOTAS FISCAIS (Vendas CFOP 5xxx/6xxx + Compras CFOP 1xxx/2xxx) =====\nfor (const v of notasRaw) {\n    const pid = v.productID;\n    if (!pid) continue;\n    const cfop = Number(String(v.cfopCode?.cfopCode || v.cfopCode || '').replace(/\\D/g, ''));\n    const qtd = Number(v.quantity) || 0;\n    const valor = Number(v.totalNetAmount) || (qtd * (Number(v.price) || 0));\n\n    if (!produtos[pid]) {\n        produtos[pid] = {\n            id_produto: pid, produto_descricao: v.product?.description || 'SEM DESCRIÇÃO',\n            preco: Number(v.price) || 0, custo: 0, estoque_atual: 0,\n            fornecedores: {}, vendas_60d_qtd: 0, vendas_60d_valor: 0,\n            vendas_30d_atual: 0, vendas_30d_anterior: 0,\n            devolucoes_60d_qtd: 0, devolucoes_60d_valor: 0, ultima_venda: null,\n            transito_qtd: 0, transito_pedidos: 0, transito_fornecedores: new Set(),\n            transito_data_mais_antiga: null\n        };\n    }\n\n    // Parse date\n    let dataISO = null;\n    const db = v.invoice?.billingDate || '';\n    const parts = db.split('/');\n    if (parts.length === 3) dataISO = new Date(parts[2], parts[1]-1, parts[0]);\n    else if (db) dataISO = new Date(db);\n\n    // VENDAS\n    if (CFOPS_VENDA.includes(cfop)) {\n        produtos[pid].vendas_60d_qtd += qtd;\n        produtos[pid].vendas_60d_valor += valor;\n        if (dataISO) {\n            if (dataISO >= trintaDiasAtras) produtos[pid].vendas_30d_atual += qtd;\n            else produtos[pid].vendas_30d_anterior += qtd;\n            if (!produtos[pid].ultima_venda || dataISO > produtos[pid].ultima_venda)\n                produtos[pid].ultima_venda = dataISO;\n        }\n    }\n\n    // COMPRAS (entradas) - para mapa de fornecedores\n    if (cfop >= 1000 && cfop < 3000) {\n        const fNome = v.invoice?.customer?.name || 'DESCONHECIDO';\n        const fCod = v.invoice?.customer?.code || '';\n        if (!produtos[pid].fornecedores[fNome]) {\n            produtos[pid].fornecedores[fNome] = { nome: fNome, codigo: fCod, compras: 0, ultima_compra: null };\n        }\n        produtos[pid].fornecedores[fNome].compras++;\n        if (dataISO && (!produtos[pid].fornecedores[fNome].ultima_compra || dataISO > produtos[pid].fornecedores[fNome].ultima_compra))\n            produtos[pid].fornecedores[fNome].ultima_compra = dataISO;\n    }\n}\n\n// ===== 3. PROCESSAR DEVOLUÇÕES =====\nfor (const item of devItems) {\n    const pid = item.productID;\n    if (!pid || !produtos[pid]) continue;\n    const qtd = Number(item.quantity) || 0;\n    const valor = Number(item.totalNetAmount) || (qtd * (Number(item.price) || 0));\n    produtos[pid].devolucoes_60d_qtd += qtd;\n    produtos[pid].devolucoes_60d_valor += valor;\n}\n\n// ===== 4. PROCESSAR ORDENS DE COMPRA (TRÂNSITO) =====\nfor (const order of ordensRaw) {\n    if (!order.purchaseOrderItems || !Array.isArray(order.purchaseOrderItems)) continue;\n    const fornNome = order.supplier?.name || '';\n    const orderDate = order.issueDate ? new Date(order.issueDate) : null;\n    for (const item of order.purchaseOrderItems) {\n        const pid = item.productID;\n        if (!pid) continue;\n        const qtdPendente = Math.max(0, (Number(item.quantity)||0) - (Number(item.deliveredQuantity)||0));\n        if (qtdPendente <= 0) continue;\n        if (!produtos[pid]) continue;\n        produtos[pid].transito_qtd += qtdPendente;\n        produtos[pid].transito_pedidos++;\n        if (fornNome) produtos[pid].transito_fornecedores.add(fornNome);\n        if (orderDate && (!produtos[pid].transito_data_mais_antiga || orderDate < produtos[pid].transito_data_mais_antiga))\n            produtos[pid].transito_data_mais_antiga = orderDate;\n        // Também adiciona ao mapa de fornecedores\n        if (fornNome && !produtos[pid].fornecedores[fornNome]) {\n            produtos[pid].fornecedores[fornNome] = { nome: fornNome, codigo: order.supplier?.code || '', compras: 0, ultima_compra: null };\n        }\n    }\n}\n\n// ===== 5. VENDAS LÍQUIDAS + CURVA ABC =====\nconst arr = Object.values(produtos).filter(p => p.estoque_atual > 0 || p.vendas_60d_qtd > 0 || p.transito_qtd > 0);\nfor (const p of arr) {\n    p._vlq = Math.max(0, p.vendas_60d_qtd - p.devolucoes_60d_qtd);\n    p._vlv = Math.max(0, p.vendas_60d_valor - p.devolucoes_60d_valor);\n}\nconst sorted = [...arr].sort((a,b) => b._vlv - a._vlv);\nconst totalFat = sorted.reduce((s,p) => s + p._vlv, 0);\nlet acum = 0;\nfor (const p of sorted) {\n    acum += p._vlv;\n    const perc = totalFat > 0 ? (acum/totalFat)*100 : 100;\n    p._abc = perc <= 80 ? 'A' : perc <= 95 ? 'B' : 'C';\n    p._abcPerc = Math.round(perc*100)/100;\n}\n\n// ===== 6. OUTPUT NO FORMATO FERRAGEM MV =====\nconst output = arr.map(p => {\n    // Fornecedor principal (mais compras)\n    const fornList = Object.values(p.fornecedores).sort((a,b) => b.compras - a.compras);\n    const princ = fornList[0] || null;\n    const margem = p.preco - p.custo;\n    const media = p._vlq / 60;\n    const estProj = p.estoque_atual + p.transito_qtd;\n    const cobAtual = media > 0 ? p.estoque_atual / media : (p.estoque_atual > 0 ? 999 : 0);\n    const cobProj = media > 0 ? estProj / media : (estProj > 0 ? 999 : 0);\n    const giro = p.estoque_atual > 0 ? (p._vlq / 2) / p.estoque_atual : 0;\n    const lucro = margem * p._vlq;\n    const sugOrig = Math.max(0, Math.round(media * 60 - p.estoque_atual));\n    const sugAjust = Math.max(0, Math.round(media * 60 - estProj));\n\n    // Status\n    let st;\n    if (p.estoque_atual <= 0 && p.transito_qtd === 0 && p._vlq > 0) st = '🔴 Ruptura';\n    else if (p.estoque_atual <= 0 && p.transito_qtd > 0 && p._vlq > 0) st = '🟣 Chegando';\n    else if (p._vlq === 0 && p.estoque_atual > 0) st = '⚪ Sem Giro';\n    else if (cobAtual > 0 && cobAtual <= 7) st = '� Crítico';\n    else if (cobAtual > 7 && cobAtual <= 15) st = '� Atenção';\n    else if (cobAtual > 15 && cobAtual <= 90) st = '🟢 Saudável';\n    else st = '🔵 Excesso';\n\n    // Tendência\n    let tend, vari = null;\n    if (p.vendas_30d_anterior === 0 && p.vendas_30d_atual === 0) tend = '➡️ Estável';\n    else if (p.vendas_30d_anterior === 0) { tend = '📈 Subindo'; vari = 100; }\n    else {\n        const v = ((p.vendas_30d_atual - p.vendas_30d_anterior) / p.vendas_30d_anterior) * 100;\n        vari = Math.round(v*10)/10;\n        tend = v > 10 ? '📈 Subindo' : v < -10 ? '📉 Caindo' : '➡️ Estável';\n    }\n\n    // Dias sem venda\n    const dsv = p.ultima_venda ? Math.floor((hoje - p.ultima_venda)/(1000*60*60*24)) : 999;\n\n    // Prioridade\n    let pri = '5-NENHUMA';\n    if (st === '🔴 Ruptura' && p._abc === 'A') pri = '1-URGENTE';\n    else if ((st === '🔴 Ruptura' && p._abc === 'B') || (st === '🟠 Crítico' && p._abc === 'A')) pri = '2-ALTA';\n    else if (st === '🟠 Crítico') pri = '3-MEDIA';\n    else if ((st === '🔴 Ruptura' && p._abc === 'C') || (st === '🟡 Atenção')) pri = '4-BAIXA';\n    else if (p.transito_qtd > 0 && cobProj >= 30) pri = '6-AGUARDAR';\n\n    // Alerta\n    let alerta = '✅ OK';\n    if (p.estoque_atual > 0 && dsv > 60) alerta = '⚠️ Estoque Parado';\n    else if (p.estoque_atual > 0 && dsv > 30) alerta = '⏳ Baixo Giro';\n\n    // Dias aguardando pedido\n    let diasAguardando = null;\n    if (p.transito_data_mais_antiga) {\n        diasAguardando = Math.floor((hoje - p.transito_data_mais_antiga)/(1000*60*60*24));\n    }\n\n    return {\n        id_produto: p.id_produto,\n        produto_descricao: p.produto_descricao,\n        fornecedor_principal: princ?.nome || null,\n        cod_fornecedor: princ?.codigo || null,\n        compras_do_fornecedor: princ ? String(princ.compras) : '0',\n        ultima_compra_fornecedor: princ?.ultima_compra?.toISOString() || null,\n        qtd_fornecedores: String(fornList.length),\n        todos_fornecedores: fornList.map(f=>f.nome).join(' | ') || null,\n        estoque_atual: String(p.estoque_atual),\n        estoque_transito: String(p.transito_qtd),\n        estoque_projetado: String(estProj),\n        pedidos_abertos: String(p.transito_pedidos),\n        dias_aguardando: diasAguardando,\n        fornecedores_pendentes: p.transito_fornecedores.size > 0 ? Array.from(p.transito_fornecedores).join(' | ') : null,\n        preco: p.preco.toFixed(2),\n        custo: p.custo.toFixed(2),\n        margem_unitaria: margem.toFixed(2),\n        margem_percentual: p.preco > 0 ? (margem/p.preco*100).toFixed(2) : '0.00',\n        qtd_vendida_60d: String(p._vlq),\n        faturamento_60d: String(p._vlv),\n        lucro_60d: lucro.toFixed(2),\n        media_diaria_venda: media.toFixed(2),\n        dias_cobertura_atual: cobAtual >= 999 ? '999' : cobAtual.toFixed(1),\n        dias_cobertura_projetado: cobProj >= 999 ? '999' : cobProj.toFixed(1),\n        status_ruptura: st,\n        classe_abc: p._abc,\n        percentual_acumulado_abc: String(p._abcPerc),\n        giro_mensal: giro.toFixed(2),\n        valor_estoque_custo: (p.estoque_atual * p.custo).toFixed(2),\n        valor_estoque_venda: (p.estoque_atual * p.preco).toFixed(2),\n        valor_transito_custo: (p.transito_qtd * p.custo).toFixed(2),\n        sugestao_compra_ajustada: String(sugAjust),\n        sugestao_compra_original: String(sugOrig),\n        vendas_periodo_atual: String(p.vendas_30d_atual),\n        vendas_periodo_anterior: String(p.vendas_30d_anterior),\n        tendencia: tend,\n        variacao_percentual: vari !== null ? String(vari) : null,\n        ultima_venda: p.ultima_venda ? p.ultima_venda.toISOString() : null,\n        dias_sem_venda: dsv,\n        prioridade_compra: pri,\n        alerta_estoque: alerta\n    };\n});\n\noutput.sort((a,b) => Number(b.faturamento_60d) - Number(a.faturamento_60d));\nreturn output.map(i => ({ json: i }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1960,
+        0
+      ],
+      "id": "aa000001-0001-4000-8000-000000000013",
       "name": "Processar Cálculos"
     },
     {
       "parameters": {
         "respondWith": "json",
-        "responseBody": "={{ $json }}",
+        "responseBody": "={{ JSON.stringify($items().map(i => i.json)) }}",
         "options": {
           "responseHeaders": {
             "entries": [
@@ -128,26 +264,41 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.1,
       "position": [
-        2880,
-        300
+        2240,
+        0
       ],
-      "id": "respond-json",
+      "id": "aa000001-0001-4000-8000-000000000014",
       "name": "Respond JSON"
     },
     {
-      "parameters": {},
-      "type": "n8n-nodes-base.manualTrigger",
+      "parameters": {
+        "content": "🏗️ GERENTE DE ESTOQUE - API SIGER (Rola Mais)\n\nFLUXO COMPLETO:\n1. Config → Datas (60d) + Token JWT\n2. GET Estoque (accumulatedStock)\n3. GET Notas Fiscais 60d (invoiceItems pos=3)\n   → Vendas: CFOP [5102, 5405, 6102]\n   → Compras: CFOP 1xxx/2xxx (fornecedores)\n4. GET Devoluções (financialDocument type=D)\n   → Pipeline: Montar Query → GET Notas Ref\n   → Montar Query Detalhe → GET NF Devolução\n5. GET Ordens Compra (purchaseOrder + items)\n   → Trânsito: quantity - deliveredQuantity\n6. Merge 5 inputs → Processar Cálculos\n7. Respond JSON (array de produtos)\n\nSAÍDA: Formato idêntico Ferragem MV\n- 35 campos por produto\n- Fornecedor principal + histórico compras\n- Trânsito + pedidos abertos\n- Vendas líquidas (brutas - devoluções)\n- ABC, cobertura, tendência, prioridade",
+        "height": 580,
+        "width": 420
+      },
+      "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1600,
-        500
+        -120,
+        -300
       ],
-      "id": "manual-trigger",
-      "name": "Teste Manual"
+      "id": "aa000001-0001-4000-8000-000000000015",
+      "name": "Documentação"
     }
   ],
   "connections": {
     "Webhook Gerente Estoque": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Teste Manual": {
       "main": [
         [
           {
@@ -167,7 +318,17 @@
             "index": 0
           },
           {
-            "node": "GET Vendas 60d",
+            "node": "GET Notas Fiscais 60d",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "GET Devoluções",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "GET Ordens Compra",
             "type": "main",
             "index": 0
           }
@@ -185,13 +346,84 @@
         ]
       ]
     },
-    "GET Vendas 60d": {
+    "GET Notas Fiscais 60d": {
       "main": [
         [
           {
             "node": "Merge Dados",
             "type": "main",
             "index": 1
+          }
+        ]
+      ]
+    },
+    "GET Devoluções": {
+      "main": [
+        [
+          {
+            "node": "Montar Query Referenciada",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Montar Query Detalhe NF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar Query Referenciada": {
+      "main": [
+        [
+          {
+            "node": "GET Notas Referenciadas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET Notas Referenciadas": {
+      "main": [
+        [
+          {
+            "node": "Merge Dados",
+            "type": "main",
+            "index": 2
+          }
+        ]
+      ]
+    },
+    "Montar Query Detalhe NF": {
+      "main": [
+        [
+          {
+            "node": "GET Detalhe NF Devolução",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET Detalhe NF Devolução": {
+      "main": [
+        [
+          {
+            "node": "Merge Dados",
+            "type": "main",
+            "index": 3
+          }
+        ]
+      ]
+    },
+    "GET Ordens Compra": {
+      "main": [
+        [
+          {
+            "node": "Merge Dados",
+            "type": "main",
+            "index": 4
           }
         ]
       ]
@@ -217,22 +449,11 @@
           }
         ]
       ]
-    },
-    "Teste Manual": {
-      "main": [
-        [
-          {
-            "node": "Config",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
     }
   },
   "pinData": {},
   "meta": {
     "templateCredsSetupCompleted": true,
-    "instanceId": "gerente-estoque-workflow"
+    "instanceId": "gerente-estoque-rolamais"
   }
 }

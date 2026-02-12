@@ -6,15 +6,15 @@ import { tool } from 'ai';
 const analyzeStockParameters = z.object({
     filterType: z.enum(['low_stock', 'category', 'specific_item', 'general']).describe(`
         Tipo de filtro a aplicar. ESCOLHA COM CUIDADO:
-        - "specific_item": USE SEMPRE que o usuário perguntar sobre um PRODUTO ESPECÍFICO (ex: "cimento", "argamassa", "tubo"). 
+        - "specific_item": USE SEMPRE que o usuário perguntar sobre um PRODUTO ESPECÍFICO (ex: "rolamento 6205", "retentor sabó", "correia gates"). 
           ⚠️ Se a pergunta contém um nome de produto, USE specific_item!
-        - "low_stock": USE SOMENTE para perguntas genéricas de ruptura/falta (ex: "o que falta na loja toda?"). ⛔️ NÃO USE se o usuário estiver falando de um produto específico (ex: "tem cimento? qual comprar?"). Mantenha o contexto!
+        - "low_stock": USE SOMENTE para perguntas genéricas de ruptura/falta (ex: "o que falta no estoque?"). ⛔️ NÃO USE se o usuário estiver falando de um produto específico (ex: "tem rolamento 6205? qual comprar?"). Mantenha o contexto!
         - "category": Para filtrar por categoria de produto
         - "general": Para consultas gerais sem filtro
     `),
     filterValue: z.string().optional().describe(`
         O termo de busca. OBRIGATÓRIO para specific_item e category.
-        Para specific_item: use o nome do produto (ex: "cimento", "argamassa", "tubo PVC")
+        Para specific_item: use o nome do produto (ex: "rolamento 6205", "retentor sabó", "correia gates")
         Para category: use o nome da categoria
     `),
 });
@@ -35,7 +35,7 @@ function getAdminSupabase() {
 export const tools = {
     analyzeStock: tool({
         description: `Buscar produtos no estoque. 
-IMPORTANTE: Para buscar um produto específico (cimento, argamassa, tubo, etc), use filterType="specific_item" e filterValue="nome do produto".
+IMPORTANTE: Para buscar um produto específico (rolamento, retentor, correia, etc), use filterType="specific_item" e filterValue="nome do produto".
 Use low_stock SOMENTE se o usuário perguntar "o que está em falta" ou "preciso comprar o quê".`,
         parameters: analyzeStockParameters,
         execute: async ({ filterType, filterValue }: any) => {

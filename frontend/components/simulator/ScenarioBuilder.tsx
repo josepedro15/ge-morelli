@@ -41,7 +41,7 @@ export function ScenarioBuilder({ onSimulationComplete }: { onSimulationComplete
                         <input
                             type="text"
                             name="sku"
-                            placeholder="Ex: Cimento CP-II ou SKU 102030"
+                            placeholder="Ex: Rolamento 6205 ou SKU 24514"
                             className="w-full rounded-xl border border-border bg-muted py-3 pl-10 pr-4 text-foreground placeholder-muted-foreground focus:border-purple-500 focus:outline-none focus:ring-1 focus:ring-purple-500"
                             required
                         />
