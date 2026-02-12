@@ -13,7 +13,7 @@ import { useChat } from "@/contexts/ChatContext";
 import { PromptInputBox } from "@/components/ui/ai-prompt-box";
 import { CampaignCard } from "@/components/chat/CampaignCard";
 import { StrategicPlanCard } from "@/components/chat/StrategicPlanCard";
-import { saveCampaign, generateCampaign } from "@/app/actions/marketing";
+import { saveCampaign, generateCampaign, CampaignStrategy } from "@/app/actions/marketing";
 import { uploadImageToStorage } from "@/lib/storage";
 import { createBrowserClient } from "@supabase/ssr";
 import { sendActionPlanRequest } from "@/app/actions/action-plan";
@@ -622,11 +622,11 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
                     console.log("🔄 Tentando salvar campanha...", { userId, productsCount: products?.length });
                     try {
                         // Extrair dados de texto
-                        const lightCampaign = {
+                        const lightCampaign: Partial<CampaignStrategy> = {
                             channels: {
                                 instagram: {
                                     copy: actualCampaign?.channels?.instagram?.copy || '',
-                                    image_prompt: actualCampaign?.channels?.instagram?.image_prompt || actualCampaign?.channels?.instagram?.imagePrompt || ''
+                                    image_prompt: actualCampaign?.channels?.instagram?.image_prompt || (actualCampaign?.channels?.instagram as any)?.imagePrompt || ''
                                 },
                                 whatsapp: {
                                     script: actualCampaign?.channels?.whatsapp?.script || '',
@@ -635,7 +635,9 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
                                 physical: {
                                     headline: actualCampaign?.channels?.physical?.headline || '',
                                     subheadline: actualCampaign?.channels?.physical?.subheadline || '',
-                                    offer: actualCampaign?.channels?.physical?.offer || ''
+                                    offer: actualCampaign?.channels?.physical?.offer || '',
+                                    layout: actualCampaign?.channels?.physical?.layout || '',
+                                    image_prompt: actualCampaign?.channels?.physical?.image_prompt || ''
                                 }
                             }
                         };
