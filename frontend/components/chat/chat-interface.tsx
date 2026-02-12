@@ -626,7 +626,7 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
                             channels: {
                                 instagram: {
                                     copy: actualCampaign?.channels?.instagram?.copy || '',
-                                    imagePrompt: actualCampaign?.channels?.instagram?.imagePrompt || ''
+                                    image_prompt: actualCampaign?.channels?.instagram?.image_prompt || actualCampaign?.channels?.instagram?.imagePrompt || ''
                                 },
                                 whatsapp: {
                                     script: actualCampaign?.channels?.whatsapp?.script || '',
