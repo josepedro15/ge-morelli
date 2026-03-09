@@ -14,7 +14,6 @@ export function MarkdownRenderer({ content, className }: MarkdownRendererProps) 
             <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
                 components={{
-                    // Headers - Reduzidos e mais compactos
                     h1: ({ node, ...props }) => (
                         <h1 className="text-lg font-bold mt-4 mb-2 pb-1 border-b border-border text-foreground" {...props} />
                     ),
@@ -24,8 +23,6 @@ export function MarkdownRenderer({ content, className }: MarkdownRendererProps) 
                     h3: ({ node, ...props }) => (
                         <h3 className="text-sm font-semibold mt-2 mb-1 text-foreground/90" {...props} />
                     ),
-
-                    // Lists
                     ul: ({ node, ...props }) => (
                         <ul className="list-disc pl-5 space-y-0.5 mb-2 text-sm text-muted-foreground" {...props} />
                     ),
@@ -35,8 +32,6 @@ export function MarkdownRenderer({ content, className }: MarkdownRendererProps) 
                     li: ({ node, ...props }) => (
                         <li className="pl-0.5" {...props} />
                     ),
-
-                    // Tables - Compact and Neutral
                     table: ({ node, ...props }) => (
                         <div className="my-3 w-full overflow-hidden rounded-md border border-border shadow-sm bg-card">
                             <table className="w-full text-xs text-left" {...props} />
@@ -57,13 +52,11 @@ export function MarkdownRenderer({ content, className }: MarkdownRendererProps) 
                     td: ({ node, ...props }) => (
                         <td className="px-3 py-2 align-top text-foreground" {...props} />
                     ),
-
-                    // Text & Others
                     p: ({ node, ...props }) => (
                         <p className="leading-normal mb-2 text-sm" {...props} />
                     ),
-                    code: ({ node, className, children, ...props }: any) => {
-                        const match = /language-(\w+)/.exec(className || '')
+                    code: ({ node: _node, className: codeClassName, children, ...props }: React.HTMLAttributes<HTMLElement> & { children?: React.ReactNode; node?: unknown }) => {
+                        const match = /language-(\w+)/.exec(codeClassName || '');
                         return !match ? (
                             <code className="bg-muted px-1 py-0.5 rounded text-xs font-mono text-foreground border border-border" {...props}>
                                 {children}
@@ -74,12 +67,12 @@ export function MarkdownRenderer({ content, className }: MarkdownRendererProps) 
                                     {match[1]}
                                 </div>
                                 <div className="p-3 overflow-x-auto">
-                                    <code className={className} {...props}>
+                                    <code className={codeClassName} {...props}>
                                         {children}
                                     </code>
                                 </div>
                             </div>
-                        )
+                        );
                     },
                     blockquote: ({ node, ...props }) => (
                         <blockquote className="border-l-2 border-zinc-300 dark:border-zinc-700 pl-3 py-1 my-2 italic text-muted-foreground text-xs" {...props} />

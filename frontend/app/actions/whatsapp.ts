@@ -4,12 +4,6 @@ import { logger } from "@/lib/logger";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
-interface WhatsAppMessage {
-    message: string;
-    targetNumber?: string; // Optional, defaults to group/list
-}
-
-// UAZAPI Configuration
 // UAZAPI Configuration (Evolution API Standard)
 const UAZAPI_MEDIA_ENDPOINT_DEFAULT = 'https://atendsoft.uazapi.com/message/sendMedia';
 const UAZAPI_TEXT_ENDPOINT_DEFAULT = 'https://atendsoft.uazapi.com/message/sendText';
@@ -37,19 +31,18 @@ export async function sendToMarketingGroup({ message, targetNumber, mediaUrl, me
 
     try {
         let endpoint = UAZAPI_TEXT_ENDPOINT;
-        let body: any = {
+        let body: Record<string, unknown> = {
             number: targetNumber || MARKETING_GROUP_ID,
             body: message
         };
 
         if (mediaUrl) {
             endpoint = UAZAPI_MEDIA_ENDPOINT;
-            // UAZAPI Media Format: { number, type, file, body (caption) }
             body = {
                 number: targetNumber || MARKETING_GROUP_ID,
                 type: mediaType,
                 file: mediaUrl,
-                body: message // Use 'body' for caption based on common UAZAPI patterns (user JSON hinted at this)
+                body: message
             };
         }
 
@@ -57,7 +50,7 @@ export async function sendToMarketingGroup({ message, targetNumber, mediaUrl, me
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
-                'token': WHATSAPP_API_TOKEN // Token header
+                'token': WHATSAPP_API_TOKEN
             },
             body: JSON.stringify(body)
         });
@@ -71,7 +64,6 @@ export async function sendToMarketingGroup({ message, targetNumber, mediaUrl, me
         const data = await response.json();
         logger.info("WhatsApp sent successfully:", data);
 
-        // --- NEW: Log to Database ---
         try {
             const cookieStore = await cookies();
             const supabase = createServerClient(
@@ -80,7 +72,7 @@ export async function sendToMarketingGroup({ message, targetNumber, mediaUrl, me
                 {
                     cookies: {
                         getAll() { return cookieStore.getAll() },
-                        setAll(cookiesToSet: any) { try { cookiesToSet.forEach(({ name, value, options }: any) => cookieStore.set(name, value, options)) } catch { } }
+                        setAll(cookiesToSet: { name: string; value: string; options?: object }[]) { try { cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options)) } catch { } }
                     }
                 }
             );
@@ -98,13 +90,13 @@ export async function sendToMarketingGroup({ message, targetNumber, mediaUrl, me
             });
         } catch (logError) {
             logger.error("Failed to log message history:", logError);
-            // Don't fail the main action if logging fails
         }
 
         return { success: true, data };
 
-    } catch (e: any) {
-        logger.error("Error sending WhatsApp:", e);
-        return { success: false, error: e.message };
+    } catch (e: unknown) {
+        const err = e instanceof Error ? e : new Error(String(e));
+        logger.error("Error sending WhatsApp:", err);
+        return { success: false, error: err.message };
     }
 }

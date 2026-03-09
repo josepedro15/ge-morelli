@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { X, Save, Loader2, FileText, Globe, Lock } from "lucide-react";
+import { X, Save, Loader2, FileText } from "lucide-react";
 import { createTemplate } from "@/app/actions/templates";
-import { SavedCampaign } from "@/app/actions/marketing";
+import type { SavedCampaign } from "@/app/actions/marketing";
 import { cn } from "@/lib/utils";
 
 interface SaveTemplateDialogProps {
@@ -42,7 +42,6 @@ export function SaveTemplateDialog({ campaign, open, onOpenChange, onSaved }: Sa
                         offerTemplate: campaign.physical_offer || undefined
                     }
                 },
-                // Use any type assertion if analise_dados is missing on runtime object despite interface update
                 context: campaign.analise_dados?.sugestao || "Template gerado a partir de campanha"
             };
 

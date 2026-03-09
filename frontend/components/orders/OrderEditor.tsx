@@ -94,7 +94,6 @@ export function OrderEditor({ initialProposal, onBack, leadTime }: OrderEditorPr
 
     return (
         <div className="space-y-6 max-w-5xl mx-auto">
-            {/* Header */}
             <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                     <Button variant="ghost" size="icon" onClick={onBack}>
@@ -119,7 +118,6 @@ export function OrderEditor({ initialProposal, onBack, leadTime }: OrderEditorPr
                 </Button>
             </div>
 
-            {/* AI Summary */}
             {initialProposal.summary && (
                 <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 flex gap-3">
                     <TrendingUp className="h-5 w-5 text-blue-600 mt-0.5 shrink-0" />
@@ -137,7 +135,6 @@ export function OrderEditor({ initialProposal, onBack, leadTime }: OrderEditorPr
                 </div>
             )}
 
-            {/* Summary Cards */}
             <div className="grid grid-cols-3 gap-4">
                 <div className="bg-white border rounded-lg p-4 text-center">
                     <p className="text-sm text-muted-foreground">Total Itens</p>
@@ -157,7 +154,6 @@ export function OrderEditor({ initialProposal, onBack, leadTime }: OrderEditorPr
                 </div>
             </div>
 
-            {/* Items Table */}
             <div className="bg-white border rounded-lg overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full text-sm">

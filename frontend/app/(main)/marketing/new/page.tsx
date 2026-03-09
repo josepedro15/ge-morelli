@@ -1,7 +1,7 @@
 "use client";
-"use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
 import {
     Search, Filter, ShoppingCart, Sparkles, AlertTriangle,
     Check, X, Megaphone, Loader2, BarChart2, TrendingUp, Wand2, ShoppingBasket, Bot
@@ -12,10 +12,11 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import {
     getMarketingProducts,
+    getMarketingProductsByIds,
     generateCampaignWithGemini,
-    saveCampaign,
-    ProductCandidate,
-    CampaignStrategy,
+    saveCampaignForCurrentUser,
+    type ProductCandidateMarketing,
+    type CampaignStrategy,
     getCategories,
     getBestCampaignCandidates,
     getFilterCounts
@@ -45,9 +46,14 @@ import { CalendarDays } from "lucide-react";
 const LIMIT = 50;
 
 export default function MarketingPage() {
+    const searchParams = useSearchParams();
+    const router = useRouter();
+    const autoGenerateFromChatRef = useRef(false);
+    const loadedFromChatRef = useRef(false);
+
     // State
     const [step, setStep] = useState<'selection' | 'editor'>('selection');
-    const [products, setProducts] = useState<ProductCandidate[]>([]);
+    const [products, setProducts] = useState<ProductCandidateMarketing[]>([]);
     const [loading, setLoading] = useState(true);
     const [generating, setGenerating] = useState(false);
     const [sending, setSending] = useState(false);
@@ -104,6 +110,35 @@ export default function MarketingPage() {
     useEffect(() => {
         getFilterCounts().then(setCounts).catch(console.error);
     }, []);
+
+    // Produtos vindos do chat (link "Gerar campanha"): preencher carrinho e iniciar produção
+    useEffect(() => {
+        const productIdsParam = searchParams.get('productIds');
+        if (!productIdsParam?.trim() || loadedFromChatRef.current) return;
+        const ids = productIdsParam.split(',').map((id) => id.trim()).filter(Boolean);
+        if (ids.length === 0) return;
+        loadedFromChatRef.current = true;
+        (async () => {
+            setLoading(true);
+            try {
+                const fromChat = await getMarketingProductsByIds(ids);
+                if (fromChat.length > 0) {
+                    setCart(fromChat);
+                    setProducts((prev) => {
+                        const existingIds = new Set(prev.map((p) => p.id));
+                        const newOnes = fromChat.filter((p) => !existingIds.has(p.id));
+                        return [...newOnes, ...prev];
+                    });
+                    autoGenerateFromChatRef.current = true;
+                }
+            } catch (e) {
+                console.error(e);
+            } finally {
+                setLoading(false);
+            }
+            router.replace('/marketing/new', { scroll: false });
+        })();
+    }, [searchParams, router]);
 
     async function loadProducts(reset: boolean = false) {
         if (!reset && !hasMore) return;
@@ -183,9 +218,9 @@ export default function MarketingPage() {
     // but for this MVP, let's just assume we only select from visible. 
     // Refinement: Add a `cart` state.
 
-    const [cart, setCart] = useState<ProductCandidate[]>([]);
+    const [cart, setCart] = useState<ProductCandidateMarketing[]>([]);
 
-    const handleAddToCart = (product: ProductCandidate) => {
+    const handleAddToCart = (product: ProductCandidateMarketing) => {
         if (cart.find(p => p.id === product.id)) {
             setCart(prev => prev.filter(p => p.id !== product.id));
         } else {
@@ -240,9 +275,17 @@ export default function MarketingPage() {
             console.error(e);
             alert("Erro de conexão.");
         } finally {
-            setGenerating(false);
+                setGenerating(false);
         }
     };
+
+    // Disparar geração automática quando o carrinho foi preenchido pelo link do chat
+    useEffect(() => {
+        if (autoGenerateFromChatRef.current && cart.length > 0) {
+            autoGenerateFromChatRef.current = false;
+            handleGenerate();
+        }
+    }, [cart]);
 
     // Action: Send / Save
     const handleSend = async (finalStrategy: CampaignStrategy, visualUrl?: string) => {
@@ -256,13 +299,10 @@ export default function MarketingPage() {
             // Heuristic: If we have a visualUrl, check if it matches what we might have stored or just save it as instagram (most common)
             const isInsta = visualUrl && finalStrategy.channels.instagram.image_options?.some(opt => opt.prompt) || true; // Fallback
 
-            const saveResult = await saveCampaign(
-                "user-id-placeholder", // We need to get this from session in a real component or let the server action handle it via cookies
+            const saveResult = await saveCampaignForCurrentUser(
                 finalStrategy,
                 cart,
-                undefined,
-                undefined,
-                visualUrl // Assuming primary visual is Instagram for now
+                visualUrl
             );
 
             if (!saveResult.success) {

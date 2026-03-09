@@ -1,8 +1,8 @@
 "use client";
 
-import { createContext, useContext, useState, useCallback, ReactNode } from "react";
+import { createContext, useContext, useState, ReactNode } from "react";
 
-export interface ActionPlanData {
+interface ActionPlanData {
     action: string;
     alertType: string;
     alertLabel: string;
@@ -19,47 +19,52 @@ interface ChatContextType {
     closeChat: () => void;
     sendProductMessage: (product: any) => void;
     sendActionPlanMessage: (data: ActionPlanData) => void;
-    pendingActionPlan: ActionPlanData | null;
-    consumePendingActionPlan: () => ActionPlanData | null;
+    /** Abre o chat e sugere uma pergunta no campo de input (ex.: após ver a análise do dashboard). */
+    openChatWithQuestion: (suggestedMessage: string) => void;
+    suggestedQuestion: string | null;
+    clearSuggestedQuestion: () => void;
 }
 
 const ChatContext = createContext<ChatContextType | undefined>(undefined);
 
 export function ChatProvider({ children }: { children: ReactNode }) {
     const [isOpen, setIsOpen] = useState(false);
-    const [pendingActionPlan, setPendingActionPlan] = useState<ActionPlanData | null>(null);
+    const [suggestedQuestion, setSuggestedQuestion] = useState<string | null>(null);
 
     const toggleChat = () => setIsOpen(prev => !prev);
     const openChat = () => setIsOpen(true);
     const closeChat = () => setIsOpen(false);
+    const openChatWithQuestion = (suggestedMessage: string) => {
+        setSuggestedQuestion(suggestedMessage);
+        setIsOpen(true);
+    };
+    const clearSuggestedQuestion = () => setSuggestedQuestion(null);
 
     const sendProductMessage = (product: any) => {
         setIsOpen(true);
-        // Dispara evento para o ChatInterface processar
+        // Dispara evento após o chat estar montado (setState é assíncrono; o widget só renderiza ChatInterface quando isOpen === true)
         if (typeof window !== "undefined") {
-            const event = new CustomEvent("chat:send-product", { detail: product });
-            window.dispatchEvent(event);
+            setTimeout(() => {
+                const event = new CustomEvent("chat:send-product", { detail: product });
+                window.dispatchEvent(event);
+            }, 150);
         }
     };
 
-    const sendActionPlanMessage = useCallback((data: ActionPlanData) => {
-        // Armazena o payload pendente e abre o chat
-        setPendingActionPlan(data);
+    const sendActionPlanMessage = (data: ActionPlanData) => {
         setIsOpen(true);
-    }, []);
-
-    const consumePendingActionPlan = useCallback(() => {
-        const data = pendingActionPlan;
-        setPendingActionPlan(null);
-        return data;
-    }, [pendingActionPlan]);
+        // Dispara evento para o ChatInterface processar
+        // Usa setTimeout para garantir que o chat esteja montado
+        if (typeof window !== "undefined") {
+            setTimeout(() => {
+                const event = new CustomEvent("chat:send-action-plan", { detail: data });
+                window.dispatchEvent(event);
+            }, 100);
+        }
+    };
 
     return (
-        <ChatContext.Provider value={{
-            isOpen, toggleChat, openChat, closeChat,
-            sendProductMessage, sendActionPlanMessage,
-            pendingActionPlan, consumePendingActionPlan
-        }}>
+        <ChatContext.Provider value={{ isOpen, toggleChat, openChat, closeChat, sendProductMessage, sendActionPlanMessage, openChatWithQuestion, suggestedQuestion, clearSuggestedQuestion }}>
             {children}
         </ChatContext.Provider>
     );

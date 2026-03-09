@@ -391,7 +391,6 @@ export function CampaignEditor({ strategy, onBack, onSend, isSending }: Campaign
                                         )}
                                         <div className="space-y-2">
                                             <h3 className="text-sm font-semibold text-muted-foreground">Alocação de Verba (Sugestão)</h3>
-                                            <h3 className="text-sm font-semibold text-muted-foreground">Alocação de Verba (Sugestão)</h3>
                                             <BudgetOptimizer
                                                 value={editableStrategy.dissemination_strategy.budget_allocation}
                                                 onChange={newBudget => setEditableStrategy(prev => ({

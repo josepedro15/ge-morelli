@@ -2,7 +2,7 @@
 
 import { useSearchParams, useRouter } from "next/navigation";
 import { useEffect, useState, Suspense } from "react";
-import { generateOrderProposal, OrderProposal } from "@/app/actions/orders";
+import { generateOrderProposal, type OrderProposal } from "@/app/actions/orders";
 import { OrderEditor } from "@/components/orders/OrderEditor";
 import { Input } from "@/components/ui/input";
 import { Loader2, AlertCircle } from "lucide-react";
@@ -14,16 +14,15 @@ function OrderCreator() {
     const supplierParam = searchParams.get("supplier");
 
     const [step, setStep] = useState<'input' | 'generating' | 'complete'>('input');
-    const [leadTime, setLeadTime] = useState<string>("7"); // Default 7 days
+    const [leadTime, setLeadTime] = useState<string>("7");
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [proposal, setProposal] = useState<OrderProposal | null>(null);
 
-    // Initial check
     useEffect(() => {
         if (!supplierParam) {
             setError("Fornecedor não especificado.");
-            setStep('complete'); // Go to error state essentially
+            setStep('complete');
         }
     }, [supplierParam]);
 
@@ -41,8 +40,7 @@ function OrderCreator() {
                 setStep('complete');
             } else {
                 setError(result.error || "Erro ao gerar proposta.");
-                setStep('input'); // Allow retry? or stay in generating? Let's go back to input or error view.
-                // Actually error view is better to show what happened
+                setStep('input');
             }
         } catch (e) {
             setError("Erro desconhecido ao conectar com o servidor.");

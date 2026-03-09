@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Slider } from "@/components/ui/slider";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Plus, Trash2, DollarSign, PieChart } from "lucide-react";
+import { Plus, Trash2, DollarSign } from "lucide-react";
 import { Card } from "@/components/ui/card";
 
 export interface BudgetAllocation {
@@ -19,7 +19,7 @@ export interface BudgetStrategy {
 }
 
 interface BudgetOptimizerProps {
-    value?: BudgetStrategy | string; // Handle legacy string
+    value?: BudgetStrategy | string;
     onChange: (value: BudgetStrategy) => void;
 }
 
@@ -33,7 +33,6 @@ export function BudgetOptimizer({ value, onChange }: BudgetOptimizerProps) {
         if (typeof value === 'object' && value !== null) {
             setStrategy(value);
         } else if (typeof value === 'string') {
-            // Try to parse rudimentary string or just init default
             setStrategy({
                 total_suggestion: 1000,
                 allocations: [
@@ -50,11 +49,8 @@ export function BudgetOptimizer({ value, onChange }: BudgetOptimizerProps) {
     };
 
     const updateAllocation = (index: number, val: number) => {
-        // Here we could implement smart rebalancing (e.g. reduce others), but for now independent sliders
-        // Or simple constraint: Check if total > 100?
         const newAllocations = [...strategy.allocations];
         newAllocations[index].percentage = val;
-
         const newStrategy = { ...strategy, allocations: newAllocations };
         setStrategy(newStrategy);
         onChange(newStrategy);

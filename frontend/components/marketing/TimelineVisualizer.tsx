@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Trash2, Calendar } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,8 +18,6 @@ interface TimelineVisualizerProps {
 }
 
 export function TimelineVisualizer({ events, onChange }: TimelineVisualizerProps) {
-
-    // Handle legacy string data if necessary (though we expect array now)
     const safeEvents = Array.isArray(events) ? events : [];
 
     const addEvent = () => {
@@ -53,7 +51,6 @@ export function TimelineVisualizer({ events, onChange }: TimelineVisualizerProps
             <div className="relative border-l-2 border-indigo-200 dark:border-indigo-800 ml-4 space-y-8 pb-4">
                 {safeEvents.map((event, index) => (
                     <div key={index} className="relative pl-8 pr-2 group">
-                        {/* Timeline Dot */}
                         <div className="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-indigo-500 border-4 border-background group-hover:scale-125 transition-transform" />
 
                         <Card className="p-4 bg-background/50 hover:bg-background transition-colors border-indigo-100 dark:border-indigo-900/40 relative">

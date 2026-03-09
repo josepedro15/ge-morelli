@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { FileText, Plus, Trash2, Loader2, Check, Star } from "lucide-react";
-import { getUserTemplates, getPublicTemplates, deleteTemplate, CampaignTemplate } from "@/app/actions/templates";
+import { getUserTemplates, getPublicTemplates, deleteTemplate, type CampaignTemplate } from "@/app/actions/templates";
 import { cn } from "@/lib/utils";
 
 interface TemplateSelectorProps {
@@ -58,7 +58,6 @@ export function TemplateSelector({ onSelectTemplate, className }: TemplateSelect
 
     return (
         <div className={cn("relative", className)}>
-            {/* Trigger Button */}
             <button
                 onClick={() => setIsOpen(!isOpen)}
                 className="flex items-center gap-2 px-4 py-2 rounded-lg border border-border bg-card hover:bg-accent transition-colors text-sm"
@@ -67,24 +66,19 @@ export function TemplateSelector({ onSelectTemplate, className }: TemplateSelect
                 <span>Templates</span>
             </button>
 
-            {/* Dropdown */}
             {isOpen && (
                 <>
-                    {/* Backdrop */}
                     <div
                         className="fixed inset-0 z-40"
                         onClick={() => setIsOpen(false)}
                     />
 
-                    {/* Panel */}
                     <div className="absolute right-0 mt-2 w-80 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden">
-                        {/* Header */}
                         <div className="p-3 border-b border-border bg-muted/50">
                             <h3 className="font-semibold text-sm">Templates de Campanha</h3>
                             <p className="text-xs text-muted-foreground">Reutilize configurações de campanhas anteriores</p>
                         </div>
 
-                        {/* Tabs */}
                         <div className="flex border-b border-border">
                             <button
                                 onClick={() => setActiveTab('mine')}
@@ -111,7 +105,6 @@ export function TemplateSelector({ onSelectTemplate, className }: TemplateSelect
                             </button>
                         </div>
 
-                        {/* Content */}
                         <div className="max-h-64 overflow-y-auto">
                             {isLoading ? (
                                 <div className="flex items-center justify-center py-8">

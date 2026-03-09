@@ -3,15 +3,14 @@
 import { useEffect, useState } from "react";
 import { getOrderHistory } from "@/app/actions/orders";
 import { formatCurrency } from "@/lib/formatters";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Loader2, Calendar, FileText, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type HistoryItem = any; // Quick type for now
+type HistoryItem = { id: string; supplier_name: string; created_at: string; total_value: number };
 
 export default function OrderHistoryPage() {
     const [orders, setOrders] = useState<HistoryItem[]>([]);
@@ -21,7 +20,7 @@ export default function OrderHistoryPage() {
         const fetchHistory = async () => {
             const result = await getOrderHistory();
             if (result.success && result.data) {
-                setOrders(result.data);
+                setOrders(result.data as HistoryItem[]);
             }
             setLoading(false);
         };

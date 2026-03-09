@@ -4,11 +4,12 @@ import { createClient } from '@supabase/supabase-js';
 import { tool } from 'ai';
 
 const analyzeStockParameters = z.object({
-    filterType: z.enum(['low_stock', 'excess', 'category', 'specific_item', 'general']).describe(`
+    filterType: z.enum(['low_stock', 'excess', 'excess_promo', 'category', 'specific_item', 'general']).describe(`
         Tipo de filtro a aplicar. ESCOLHA COM CUIDADO:
-        - "specific_item": USE SEMPRE que o usuário perguntar sobre um PRODUTO ESPECÍFICO (ex: "rolamento 6205", "retentor sabó").
-        - "low_stock": USE para RUPTURA/FALTA/CRÍTICO (ex: "o que está em falta?", "lista de críticos", "o que preciso comprar?").
-        - "excess": USE para EXCESSO/CAPITAL PARADO (ex: "lista de excesso", "excesso por prioridade", "o que está sobrando?", "capital parado").
+        - "excess": USE para lista de EXCESSO/capital parado (ex: "lista de excesso", "excesso por prioridade", "o que está sobrando?").
+        - "excess_promo": USE quando o usuário pedir "produtos para promoção", "itens para liquidação", "o que colocar em promoção". Retorna itens em EXCESSO ou alta cobertura (ideais para promoção).
+        - "specific_item": USE SEMPRE que o usuário perguntar sobre um PRODUTO ESPECÍFICO (ex: "cimento", "rolamento 6205").
+        - "low_stock": USE para RUPTURA/FALTA/CRÍTICO (ex: "o que está em falta?", "o que repor?"). NUNCA use para excesso ou promoção.
         - "category": Para filtrar por categoria de produto
         - "general": Para consultas gerais sem filtro
     `),
@@ -36,6 +37,7 @@ export const tools = {
     analyzeStock: tool({
         description: `Buscar produtos no estoque.
 - "excesso", "lista de excesso", "excesso por prioridade", "capital parado" → filterType="excess".
+- "produtos para promoção", "itens para liquidação", "o que colocar em promoção" → filterType="excess_promo".
 - "falta", "ruptura", "crítico", "o que comprar" → filterType="low_stock".
 - Produto específico (nome) → filterType="specific_item" e filterValue="nome do produto".`,
         parameters: analyzeStockParameters,
@@ -54,8 +56,15 @@ export const tools = {
                     // Ruptura ou Crítico
                     query = query.or('status_ruptura.ilike.%Ruptura%,status_ruptura.ilike.%Crítico%');
                 } else if (filterType === 'excess') {
-                    // Excesso (capital parado, sobrando)
+                    // Excesso (capital parado) — lista de excesso por prioridade
                     query = query.ilike('status_ruptura', '%Excesso%');
+                } else if (filterType === 'excess_promo') {
+                    // Promoção = itens em EXCESSO ou alta cobertura. NUNCA incluir Crítico/Ruptura.
+                    query = query
+                        .not('status_ruptura', 'ilike', '%Crítico%')
+                        .not('status_ruptura', 'ilike', '%Ruptura%')
+                        .or('status_ruptura.ilike.%Excesso%,status_ruptura.ilike.%excesso%,dias_de_cobertura.gte.60')
+                        .order('dias_de_cobertura', { ascending: false });
                 } else if (filterType === 'category' && filterValue) {
                     // 'categoria' column does not exist in dados_estoque, searching in description as fallback
                     query = query.ilike('produto_descricao', `%${filterValue}%`);
@@ -73,12 +82,11 @@ export const tools = {
                 }
 
                 if (!data || data.length === 0) {
-                    return { message: "Nenhum item encontrado com os critérios fornecidos." };
+                    return { filterType, message: "Nenhum item encontrado com os critérios fornecidos." };
                 }
 
-                return {
-                    count: data.length,
-                    items: data.map(item => ({
+                // Para excess_promo: garantir que nenhum item Crítico/Ruptura vaze (segurança extra)
+                let items = data.map(item => ({
                         id: item.id_produto, // SKU
                         produto: item.produto_descricao || `Produto ${item.id_produto}`,
                         quantidade: item.estoque_atual,
@@ -96,7 +104,18 @@ export const tools = {
                         tendencia: item.tendencia,
                         ultimo_venda: item.ultima_venda,
                         valor_estoque: item.valor_estoque_venda
-                    }))
+                    }));
+                if (filterType === 'excess_promo') {
+                    const statusStr = (s: unknown) => (s != null ? String(s) : '');
+                    items = items.filter((item: any) => {
+                        const s = statusStr(item.status).toLowerCase();
+                        return !s.includes('crítico') && !s.includes('ruptura');
+                    });
+                }
+                return {
+                    filterType,
+                    count: items.length,
+                    items
                 };
             } catch (err: any) {
                 console.error("[analyzeStock] CRITICAL EXCEPTION:", err);
@@ -116,13 +135,15 @@ NÃO USE:
             productIds: z.array(z.string()).describe('Lista de IDs (SKUs) dos produtos para a campanha.'),
             objective: z.enum(['conversion', 'awareness', 'clearance']).optional().describe('Objetivo da campanha (ex: queima de estoque).')
         }),
-        execute: async ({ productIds, objective }: { productIds: string[], objective?: string }) => {
+        execute: async ({ productIds, objective }: { productIds?: string[], objective?: string }) => {
             try {
-                console.log(`[generateMarketingCampaign] Criando campanha para: ${productIds.join(', ')}`);
+                const ids = Array.isArray(productIds) ? productIds : [];
+                if (ids.length === 0) {
+                    return { error: 'Nenhum produto selecionado. Indique os SKUs dos produtos (ex.: 3417, 4721, 15231) ou peça ao usuário para clicar em "Usar os 3 sugeridos" na mensagem anterior para ir à página de campanhas.' };
+                }
+                console.log(`[generateMarketingCampaign] Criando campanha para: ${ids.join(', ')}`);
                 const { generateCampaign } = await import('@/app/actions/marketing');
-                // Cast to any to avoid strict type checking on the imported function if needed, 
-                // or ensure generateCampaign accepts the string
-                const result = await generateCampaign(productIds, { context: objective || 'clearance' });
+                const result = await generateCampaign(ids, { context: objective || 'clearance' });
                 return result;
             } catch (err: any) {
                 console.error("[generateMarketingCampaign] Error:", err);

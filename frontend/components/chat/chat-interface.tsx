@@ -13,7 +13,7 @@ import { useChat } from "@/contexts/ChatContext";
 import { PromptInputBox } from "@/components/ui/ai-prompt-box";
 import { CampaignCard } from "@/components/chat/CampaignCard";
 import { StrategicPlanCard } from "@/components/chat/StrategicPlanCard";
-import { saveCampaign, generateCampaign, CampaignStrategy } from "@/app/actions/marketing";
+import { saveCampaign, generateCampaign } from "@/app/actions/marketing";
 import { uploadImageToStorage } from "@/lib/storage";
 import { createBrowserClient } from "@supabase/ssr";
 import { sendActionPlanRequest } from "@/app/actions/action-plan";
@@ -26,6 +26,12 @@ interface Message {
     type?: 'text' | 'campaign' | 'campaign_plan';
     campaignData?: any;
     planData?: any;
+}
+
+function formatMessageTime(iso?: string): string {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
 
 // Gera ou recupera sessionId do localStorage
@@ -59,7 +65,7 @@ async function fetchAuthenticatedUserId(): Promise<string | null> {
 
 
 export function ChatInterface({ fullPage = false, hideHeader = false }: { fullPage?: boolean; hideHeader?: boolean }) {
-    const { isOpen, closeChat, pendingActionPlan, consumePendingActionPlan } = useChat();
+    const { isOpen, closeChat, suggestedQuestion, clearSuggestedQuestion } = useChat();
     const [isExpanded, setIsExpanded] = useState(false);
     const [messages, setMessages] = useState<Message[]>([]);
     const [input, setInput] = useState("");
@@ -297,23 +303,43 @@ export function ChatInterface({ fullPage = false, hideHeader = false }: { fullPa
             let prompt = "";
 
             if (data.is_dashboard_analysis) {
-                const capital = data.financeiro?.total_estoque || 0;
-                const nivelServico = data.risco?.share_audavel || 0;
-                const rupturas = data.risco?.itens_ruptura || 0;
-                const excessos = data.risco?.itens_excesso || 0;
-                const shareRuptura = data.risco?.share_ruptura || 0;
-                const totalSkus = data.financeiro?.total_skus || 0;
+                const f = data.financeiro || {};
+                const r = data.risco || {};
+                const top = data.top_oportunidades || {};
+                const fmt = (n: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(n);
+                const str = (x: unknown) => (x != null && typeof x === 'object' ? JSON.stringify(x) : String(x ?? ''));
+                const rupturas = (top.rupturas_criticas || []).slice(0, 5).map((i: any) => `  - ${str(i.nome)} (SKU ${str(i.sku)}): perda diária ${typeof i.perda_diaria === 'number' ? fmt(i.perda_diaria) : str(i.perda_diaria)}`).join('\n');
+                const excessos = (top.excessos_travados || []).slice(0, 5).map((i: any) => `  - ${str(i.nome)} (SKU ${str(i.sku)}): capital parado ${typeof i.capital_parado === 'number' ? fmt(i.capital_parado) : str(i.capital_parado)}`).join('\n');
+                const dist = data.distribuicao_status;
+                const distText = typeof dist === 'object' && dist !== null && !Array.isArray(dist)
+                    ? Object.entries(dist).map(([k, v]) => `${k}: ${typeof v === 'object' && v !== null ? JSON.stringify(v) : v}`).join(', ')
+                    : (dist != null ? String(dist) : '-');
 
-                prompt = `Faça uma análise executiva completa do meu estoque.
+                prompt = `Analise os dados do DASHBOARD que estou vendo na tela e dê uma análise executiva (prioridades e ações). Use APENAS estes dados — não chame ferramentas de estoque.
 
-RESUMO:
-- ${rupturas} itens em ruptura (${shareRuptura.toFixed(1)}% do estoque)
-- ${excessos} itens em excesso
-- ${new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(capital)} de capital investido
-- Nível de serviço: ${nivelServico.toFixed(1)}%
-- Total de SKUs ativos: ${totalSkus}
+**Financeiro**
+- Valor em estoque (custo): ${fmt(Number(f.total_estoque) || 0)}
+- Receita potencial: ${fmt(Number(f.receita_potencial) || 0)}
+- Lucro projetado: ${fmt(Number(f.lucro_projetado) || 0)}
+- Margem média: ${Number(f.margem_media) || 0}%
+- Total de SKUs: ${f.total_skus != null ? String(f.total_skus) : '-'}
 
-Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 3 ações prioritárias que devo tomar AGORA?`;
+**Risco**
+- Itens em ruptura: ${r.itens_ruptura ?? 0}
+- Itens em excesso: ${r.itens_excesso ?? 0}
+- Share de ruptura: ${Number(r.share_ruptura) || 0}%
+- Nível de serviço (audável): ${Number(r.share_audavel) || 0}%
+
+**Top rupturas críticas (perda diária)**
+${rupturas || '  (nenhum)'}
+
+**Top excessos (capital parado)**
+${excessos || '  (nenhum)'}
+
+**Distribuição por status**
+${distText || '-'}
+
+Com base nesses números do dashboard, responda: (1) onde estou perdendo dinheiro, (2) onde tenho capital parado, (3) as 2–3 ações que devo priorizar agora. Seja direto e use os dados acima.`;
             } else {
                 prompt = `Explique por que o sistema sugeriu comprar ${data.quantidade_sugerida || data.sugestao || 0} un do produto "${data.nome_produto || data.nome}" (SKU: ${data.codigo_produto || data.sku}).`;
             }
@@ -321,7 +347,8 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
             const userMsg: Message = {
                 id: Date.now().toString(),
                 role: "user",
-                content: prompt
+                content: prompt,
+                timestamp: new Date().toISOString()
             };
             setMessages(prev => [...prev, userMsg]);
             setIsLoading(true);
@@ -336,7 +363,8 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
                 const aiMsg: Message = {
                     id: (Date.now() + 1).toString(),
                     role: "assistant",
-                    content: response
+                    content: response,
+                    timestamp: new Date().toISOString()
                 };
                 setMessages(prev => [...prev, aiMsg]);
 
@@ -346,7 +374,7 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
                 }
             } catch (error) {
                 console.error(error);
-                setMessages(prev => [...prev, { id: 'error', role: 'assistant', content: 'Erro ao analisar dados.' }]);
+                setMessages(prev => [...prev, { id: 'error', role: 'assistant', content: 'Erro ao analisar dados.', timestamp: new Date().toISOString() }]);
             } finally {
                 setIsLoading(false);
             }
@@ -380,7 +408,8 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
             const userMsg: Message = {
                 id: Date.now().toString(),
                 role: "user",
-                content: prompt
+                content: prompt,
+                timestamp: new Date().toISOString()
             };
             setMessages(prev => [...prev, userMsg]);
             setIsLoading(true);
@@ -400,7 +429,8 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
                 const aiMsg: Message = {
                     id: (Date.now() + 1).toString(),
                     role: "assistant",
-                    content: response
+                    content: response,
+                    timestamp: new Date().toISOString()
                 };
                 setMessages(prev => [...prev, aiMsg]);
 
@@ -409,7 +439,7 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
                 }
             } catch (error) {
                 console.error(error);
-                setMessages(prev => [...prev, { id: 'error', role: 'assistant', content: 'Erro ao processar análise em lote.' }]);
+                setMessages(prev => [...prev, { id: 'error', role: 'assistant', content: 'Erro ao processar análise em lote.', timestamp: new Date().toISOString() }]);
             } finally {
                 setIsLoading(false);
             }
@@ -419,21 +449,21 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
         return () => window.removeEventListener("chat:analyze-batch", handleBatchEvent as unknown as EventListener);
     }, [userId, sessionId]);
 
-    // Consumir plano de ação pendente do contexto (vindo do modal de alertas)
+    // Listener para plano de ação (vindo do modal de alertas)
     useEffect(() => {
-        if (!pendingActionPlan) return;
+        const handleActionPlanEvent = async (e: CustomEvent) => {
+            const data = e.detail;
 
-        const processActionPlan = async () => {
-            const data = consumePendingActionPlan();
             if (!data) return;
 
             // Adiciona mensagem do usuário
-            const userMsg: Message = {
-                id: Date.now().toString(),
-                role: "user",
-                content: data.message
-            };
-            setMessages(prev => [...prev, userMsg]);
+                const userMsg: Message = {
+                    id: Date.now().toString(),
+                    role: "user",
+                    content: data.message,
+                    timestamp: new Date().toISOString()
+                };
+                setMessages(prev => [...prev, userMsg]);
             setIsLoading(true);
 
             // Salvar no histórico
@@ -446,26 +476,28 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
                 const payloadWithUser = { ...data, user_id: userId };
                 const result = await sendActionPlanRequest(payloadWithUser);
 
-                const aiMsg: Message = {
-                    id: (Date.now() + 1).toString(),
-                    role: "assistant",
-                    content: result.message
-                };
-                setMessages(prev => [...prev, aiMsg]);
+                    const aiMsg: Message = {
+                        id: (Date.now() + 1).toString(),
+                        role: "assistant",
+                        content: result.message,
+                        timestamp: new Date().toISOString()
+                    };
+                    setMessages(prev => [...prev, aiMsg]);
 
-                if (userId && sessionId) {
-                    saveChatMessage(userId, sessionId, 'assistant', result.message).catch(console.error);
-                }
-            } catch (error) {
-                console.error(error);
-                setMessages(prev => [...prev, { id: 'error', role: 'assistant', content: 'Erro ao gerar plano de ação. Tente novamente.' }]);
+                    if (userId && sessionId) {
+                        saveChatMessage(userId, sessionId, 'assistant', result.message).catch(console.error);
+                    }
+                } catch (error) {
+                    console.error(error);
+                    setMessages(prev => [...prev, { id: 'error', role: 'assistant', content: 'Erro ao gerar plano de ação. Tente novamente.', timestamp: new Date().toISOString() }]);
             } finally {
                 setIsLoading(false);
             }
         };
 
-        processActionPlan();
-    }, [pendingActionPlan]);
+        window.addEventListener("chat:send-action-plan", handleActionPlanEvent as unknown as EventListener);
+        return () => window.removeEventListener("chat:send-action-plan", handleActionPlanEvent as unknown as EventListener);
+    }, [userId, sessionId]);
 
     // Listener para campanhas geradas
     useEffect(() => {
@@ -476,7 +508,8 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
             const userMsg: Message = {
                 id: Date.now().toString(),
                 role: "user",
-                content: `Gere uma campanha de marketing para ${products?.length || 0} produto(s) com excesso de estoque.`
+                content: `Gere uma campanha de marketing para ${products?.length || 0} produto(s) com excesso de estoque.`,
+                timestamp: new Date().toISOString()
             };
 
             // VERIFICAR TIPO DE RESPOSTA:
@@ -501,7 +534,8 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
                     id: (Date.now() + 1).toString(),
                     role: "assistant",
                     content: `💡 **Dica:**\n\n${helpMessage}`,
-                    type: 'text'
+                    type: 'text',
+                    timestamp: new Date().toISOString()
                 };
 
                 setMessages(prev => [...prev, userMsg, aiMsg]);
@@ -594,7 +628,8 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
                     role: "assistant",
                     content: planMessage,
                     type: 'campaign_plan',
-                    planData: formattedPlan
+                    planData: formattedPlan,
+                    timestamp: new Date().toISOString()
                 };
 
                 setMessages(prev => [...prev, userMsg, aiMsg]);
@@ -612,7 +647,8 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
                     role: "assistant",
                     content: "Campanha gerada com sucesso! Veja os materiais abaixo:",
                     type: 'campaign',
-                    campaignData: { campaign: actualCampaign, products }
+                    campaignData: { campaign: actualCampaign, products },
+                    timestamp: new Date().toISOString()
                 };
 
                 setMessages(prev => [...prev, userMsg, aiMsg]);
@@ -622,11 +658,11 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
                     console.log("🔄 Tentando salvar campanha...", { userId, productsCount: products?.length });
                     try {
                         // Extrair dados de texto
-                        const lightCampaign: Partial<CampaignStrategy> = {
+                        const lightCampaign = {
                             channels: {
                                 instagram: {
                                     copy: actualCampaign?.channels?.instagram?.copy || '',
-                                    image_prompt: actualCampaign?.channels?.instagram?.image_prompt || (actualCampaign?.channels?.instagram as any)?.imagePrompt || ''
+                                    imagePrompt: actualCampaign?.channels?.instagram?.imagePrompt || ''
                                 },
                                 whatsapp: {
                                     script: actualCampaign?.channels?.whatsapp?.script || '',
@@ -635,9 +671,7 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
                                 physical: {
                                     headline: actualCampaign?.channels?.physical?.headline || '',
                                     subheadline: actualCampaign?.channels?.physical?.subheadline || '',
-                                    offer: actualCampaign?.channels?.physical?.offer || '',
-                                    layout: actualCampaign?.channels?.physical?.layout || '',
-                                    image_prompt: actualCampaign?.channels?.physical?.image_prompt || ''
+                                    offer: actualCampaign?.channels?.physical?.offer || ''
                                 }
                             }
                         };
@@ -715,7 +749,8 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
                     id: (Date.now() + 1).toString(),
                     role: "assistant",
                     content: `Resposta recebida:\n\n${errorContent}`,
-                    type: 'text'
+                    type: 'text',
+                    timestamp: new Date().toISOString()
                 };
 
                 setMessages(prev => [...prev, userMsg, aiMsg]);
@@ -745,7 +780,8 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
         const userMsg: Message = {
             id: Date.now().toString(),
             role: "user",
-            content: userContent.trim()
+            content: userContent.trim(),
+            timestamp: new Date().toISOString()
         };
 
         setMessages(prev => [...prev, userMsg]);
@@ -805,7 +841,8 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
                                 const aiMsg: Message = {
                                     id: (Date.now() + 1).toString(),
                                     role: "assistant",
-                                    content: textContent
+                                    content: textContent,
+                                    timestamp: new Date().toISOString()
                                 };
                                 setMessages(prev => [...prev, aiMsg]);
 
@@ -869,7 +906,8 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
                         const aiMsg: Message = {
                             id: (Date.now() + 1).toString(),
                             role: "assistant",
-                            content: textContent
+                            content: textContent,
+                            timestamp: new Date().toISOString()
                         };
                         setMessages(prev => [...prev, aiMsg]);
 
@@ -894,7 +932,8 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
                     const aiMsg: Message = {
                         id: (Date.now() + 1).toString(),
                         role: "assistant",
-                        content: `💡 **Dica:**\n\n${helpMessage}`
+                        content: `💡 **Dica:**\n\n${helpMessage}`,
+                        timestamp: new Date().toISOString()
                     };
                     setMessages(prev => [...prev, aiMsg]);
 
@@ -918,7 +957,8 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
                         role: "assistant",
                         content: "Analisei os produtos e preparei um plano estratégico para sua campanha:",
                         type: 'campaign_plan',
-                        planData: parsed.plan
+                        planData: parsed.plan,
+                        timestamp: new Date().toISOString()
                     };
                     setMessages(prev => [...prev, aiMsg]);
 
@@ -936,7 +976,8 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
                         role: "assistant",
                         content: "Campanha gerada com sucesso! Veja os materiais abaixo:",
                         type: 'campaign',
-                        campaignData: { campaign: parsed, products: [] }
+                        campaignData: { campaign: parsed, products: [] },
+                        timestamp: new Date().toISOString()
                     };
                     setMessages(prev => [...prev, aiMsg]);
 
@@ -968,7 +1009,8 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
             const aiMsg: Message = {
                 id: (Date.now() + 1).toString(),
                 role: "assistant",
-                content: finalContent
+                content: finalContent,
+                timestamp: new Date().toISOString()
             };
             setMessages(prev => [...prev, aiMsg]);
 
@@ -981,7 +1023,8 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
             const errorMsg: Message = {
                 id: 'error-' + Date.now(),
                 role: 'assistant',
-                content: 'Desculpe, ocorreu um erro. Tente novamente.'
+                content: 'Desculpe, ocorreu um erro. Tente novamente.',
+                timestamp: new Date().toISOString()
             };
             setMessages(prev => [...prev, errorMsg]);
         } finally {
@@ -1004,7 +1047,8 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
         const userMsg: Message = {
             id: Date.now().toString(),
             role: "user",
-            content: "✅ Plano aprovado! Gere os ativos da campanha."
+            content: "✅ Plano aprovado! Gere os ativos da campanha.",
+            timestamp: new Date().toISOString()
         };
         setMessages(prev => [...prev, userMsg]);
 
@@ -1037,7 +1081,8 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
             const errorMsg: Message = {
                 id: 'error-' + Date.now(),
                 role: 'assistant',
-                content: 'Desculpe, ocorreu um erro ao gerar os ativos da campanha. Tente novamente.'
+                content: 'Desculpe, ocorreu um erro ao gerar os ativos da campanha. Tente novamente.',
+                timestamp: new Date().toISOString()
             };
             setMessages(prev => [...prev, errorMsg]);
         } finally {
@@ -1136,6 +1181,7 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
                                             ? "bg-card border border-border text-foreground rounded-tl-none"
                                             : "bg-blue-600 text-foreground rounded-tr-none"
                                     )}>
+                                        <div className="flex flex-col gap-0">
                                         {msg.role === "assistant" ? (
                                             <>
                                                 <ReactMarkdown
@@ -1184,6 +1230,15 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
                                         ) : (
                                             msg.content
                                         )}
+                                        {msg.timestamp && (
+                                            <span className={cn(
+                                                "text-[10px] text-muted-foreground mt-1",
+                                                msg.role === "user" ? "text-right" : "text-left"
+                                            )}>
+                                                {formatMessageTime(msg.timestamp)}
+                                            </span>
+                                        )}
+                                        </div>
                                     </div>
                                 </div>
                             ))}
@@ -1211,11 +1266,11 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
                     {messages.length <= 1 && !isLoading && (
                         <div className="flex flex-wrap gap-2 mb-3 justify-center">
                             {[
-                                { emoji: "📦", text: "Qual o estoque de rolamentos?" },
-                                { emoji: "💰", text: "Quais produtos estão em ruptura?" },
-                                { emoji: "🎯", text: "Produtos Curva A com estoque baixo?" },
+                                { emoji: "📦", text: "Qual o estoque de cimento?" },
+                                { emoji: "💰", text: "Qual o valor da argamassa?" },
+                                { emoji: "🎯", text: "Como criar uma campanha?" },
                                 { emoji: "🛒", text: "Ajuda com pedido de compras" },
-                                { emoji: "🔥", text: "Quais itens preciso comprar urgente?" },
+                                { emoji: "🔥", text: "Como fazer queima de estoque?" },
                             ].map((action, idx) => (
                                 <button
                                     key={idx}
@@ -1236,6 +1291,8 @@ Me diga: onde estou perdendo dinheiro? Onde tenho capital parado? Quais são as 
                         }}
                         isLoading={isLoading}
                         placeholder="Digite sua pergunta sobre o estoque..."
+                        suggestedValue={suggestedQuestion}
+                        onSuggestedValueUsed={clearSuggestedQuestion}
                     />
                 </div>
             </div>

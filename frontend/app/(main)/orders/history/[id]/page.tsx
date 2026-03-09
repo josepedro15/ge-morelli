@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, use } from "react";
-import { getOrder, OrderProposal } from "@/app/actions/orders";
+import { getOrder, type OrderProposal } from "@/app/actions/orders";
 import { OrderEditor } from "@/components/orders/OrderEditor";
 import { Loader2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";

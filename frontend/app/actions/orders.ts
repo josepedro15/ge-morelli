@@ -1,6 +1,5 @@
 'use server';
 
-import { supabase } from "@/lib/supabase";
 import { logger } from "@/lib/logger";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { createServerClient } from "@supabase/ssr";
@@ -16,13 +15,13 @@ export interface OrderProposalItem {
     cost: number;
     suggestedQuantity: number;
     reason: string;
-    status: string; // 'Ruptura', 'Crítico', 'Atenção'
+    status: string;
 }
 
 export interface OrderProposal {
     supplierName: string;
     items: OrderProposalItem[];
-    summary: string; // AI generated summary/rationale
+    summary: string;
     totalCost: number;
 }
 
@@ -39,12 +38,11 @@ export async function generateOrderProposal(supplierName: string, leadTimeDays: 
             {
                 cookies: {
                     getAll() { return cookieStore.getAll() },
-                    setAll(cookiesToSet) { try { cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options)) } catch { } }
+                    setAll(cookiesToSet: { name: string; value: string; options?: object }[]) { try { cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options)) } catch { } }
                 }
             }
         );
 
-        // 1. Fetch Supplier Products
         const { data: products, error } = await supabase
             .from('dados_estoque')
             .select('*')
@@ -52,29 +50,20 @@ export async function generateOrderProposal(supplierName: string, leadTimeDays: 
 
         if (error) throw error;
 
-
         if (!products || products.length === 0) {
             return { success: false, error: "Nenhum produto encontrado para este fornecedor." };
         }
-
-        // 2. Prepare Context for AI
-        // Filter relevant products to reduce token usage (focus on issues)
-        // But context needs to know everything to decide mix?
-        // Let's send products with Status != 'Saudável' + Top sellers (A curve) even if healthy?
-        // For simplicity, let's send items where sugestao_compra > 0 OR status is not OK.
 
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const candidates = products.filter((p: any) =>
             p.status_ruptura !== '🟢 Saudável' || Number(p.sugestao_compra_ajustada) > 0 || p.classe_abc === 'A'
         );
 
-
-
         if (candidates.length === 0) {
             return { success: false, error: "Nenhum produto precisando de reposição (Todos saudáveis)." };
         }
 
-        const productList = candidates.map((p: any) =>
+        const productList = candidates.map((p: { id_produto: string; produto_descricao: string; estoque_atual: number; custo: number; status_ruptura: string; sugestao_compra_ajustada: number; dias_de_cobertura: number }) =>
             `- ID: ${p.id_produto} | Name: ${p.produto_descricao} | Stock: ${p.estoque_atual} | Cost: ${p.custo} | Status: ${p.status_ruptura} | Algorithmic Suggestion: ${p.sugestao_compra_ajustada} | Coverage: ${p.dias_de_cobertura} days`
         ).join('\n');
 
@@ -121,25 +110,20 @@ export async function generateOrderProposal(supplierName: string, leadTimeDays: 
         const text = result.response.text().replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
         const aiData = JSON.parse(text);
 
-        // Merge AI result with product details
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         const finalItems: OrderProposalItem[] = aiData.items.map((item: any) => {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            // IMPORTANT: Ensure ID types match (string vs number)
-            const original = products.find((p: any) => String(p.id_produto) === String(item.productId));
-
+            const original = products.find((p: { id_produto: string }) => String(p.id_produto) === String(item.productId));
             if (!original) return null;
             return {
                 productId: item.productId,
-                productName: original.produto_descricao,
-                currentStock: Number(original.estoque_atual),
-                cost: Number(original.custo),
+                productName: (original as { produto_descricao: string }).produto_descricao,
+                currentStock: Number((original as { estoque_atual: number }).estoque_atual),
+                cost: Number((original as { custo: number }).custo),
                 suggestedQuantity: item.suggestedQuantity,
                 reason: item.reason,
-                status: original.status_ruptura
+                status: (original as { status_ruptura: string }).status_ruptura
             };
-        }).filter((i: any) => i !== null && i.suggestedQuantity > 0);
-
-
+        }).filter((i: OrderProposalItem | null): i is OrderProposalItem => i !== null && i.suggestedQuantity > 0);
 
         const totalCost = finalItems.reduce((acc, item) => acc + (item.cost * item.suggestedQuantity), 0);
 
@@ -155,16 +139,7 @@ export async function generateOrderProposal(supplierName: string, leadTimeDays: 
 
     } catch (e: unknown) {
         logger.error("Error generating order:", e);
-        let errorMessage = "Erro desconhecido";
-        if (e instanceof Error) {
-            errorMessage = e.message;
-        } else if (typeof e === 'object' && e !== null && 'message' in e) {
-            errorMessage = String((e as { message: unknown }).message);
-        } else if (typeof e === 'string') {
-            errorMessage = e;
-        } else {
-            errorMessage = JSON.stringify(e);
-        }
+        const errorMessage = e instanceof Error ? e.message : typeof e === 'string' ? e : "Erro desconhecido";
         return { success: false, error: errorMessage };
     }
 }
@@ -178,7 +153,7 @@ export async function saveOrderProposal(proposal: OrderProposal, leadTime: numbe
             {
                 cookies: {
                     getAll() { return cookieStore.getAll() },
-                    setAll(cookiesToSet) { try { cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options)) } catch { } }
+                    setAll(cookiesToSet: { name: string; value: string; options?: object }[]) { try { cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options)) } catch { } }
                 }
             }
         );
@@ -211,7 +186,7 @@ export async function getOrderHistory() {
             {
                 cookies: {
                     getAll() { return cookieStore.getAll() },
-                    setAll(cookiesToSet) { try { cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options)) } catch { } }
+                    setAll(cookiesToSet: { name: string; value: string; options?: object }[]) { try { cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options)) } catch { } }
                 }
             }
         );
@@ -238,7 +213,7 @@ export async function getOrder(id: string) {
             {
                 cookies: {
                     getAll() { return cookieStore.getAll() },
-                    setAll(cookiesToSet) { try { cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options)) } catch { } }
+                    setAll(cookiesToSet: { name: string; value: string; options?: object }[]) { try { cookiesToSet.forEach(({ name, value, options }) => cookieStore.set(name, value, options)) } catch { } }
                 }
             }
         );
@@ -251,7 +226,6 @@ export async function getOrder(id: string) {
 
         if (error) throw error;
 
-        // Return structured data for the editor
         return {
             success: true,
             data: {
