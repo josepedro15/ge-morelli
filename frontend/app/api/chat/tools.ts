@@ -4,11 +4,11 @@ import { createClient } from '@supabase/supabase-js';
 import { tool } from 'ai';
 
 const analyzeStockParameters = z.object({
-    filterType: z.enum(['low_stock', 'category', 'specific_item', 'general']).describe(`
+    filterType: z.enum(['low_stock', 'excess', 'category', 'specific_item', 'general']).describe(`
         Tipo de filtro a aplicar. ESCOLHA COM CUIDADO:
-        - "specific_item": USE SEMPRE que o usuário perguntar sobre um PRODUTO ESPECÍFICO (ex: "rolamento 6205", "retentor sabó", "correia gates"). 
-          ⚠️ Se a pergunta contém um nome de produto, USE specific_item!
-        - "low_stock": USE SOMENTE para perguntas genéricas de ruptura/falta (ex: "o que falta no estoque?"). ⛔️ NÃO USE se o usuário estiver falando de um produto específico (ex: "tem rolamento 6205? qual comprar?"). Mantenha o contexto!
+        - "specific_item": USE SEMPRE que o usuário perguntar sobre um PRODUTO ESPECÍFICO (ex: "rolamento 6205", "retentor sabó").
+        - "low_stock": USE para RUPTURA/FALTA/CRÍTICO (ex: "o que está em falta?", "lista de críticos", "o que preciso comprar?").
+        - "excess": USE para EXCESSO/CAPITAL PARADO (ex: "lista de excesso", "excesso por prioridade", "o que está sobrando?", "capital parado").
         - "category": Para filtrar por categoria de produto
         - "general": Para consultas gerais sem filtro
     `),
@@ -34,9 +34,10 @@ function getAdminSupabase() {
 
 export const tools = {
     analyzeStock: tool({
-        description: `Buscar produtos no estoque. 
-IMPORTANTE: Para buscar um produto específico (rolamento, retentor, correia, etc), use filterType="specific_item" e filterValue="nome do produto".
-Use low_stock SOMENTE se o usuário perguntar "o que está em falta" ou "preciso comprar o quê".`,
+        description: `Buscar produtos no estoque.
+- "excesso", "lista de excesso", "excesso por prioridade", "capital parado" → filterType="excess".
+- "falta", "ruptura", "crítico", "o que comprar" → filterType="low_stock".
+- Produto específico (nome) → filterType="specific_item" e filterValue="nome do produto".`,
         parameters: analyzeStockParameters,
         execute: async ({ filterType, filterValue }: any) => {
             try {
@@ -50,8 +51,11 @@ Use low_stock SOMENTE se o usuário perguntar "o que está em falta" ou "preciso
                     .select('*');
 
                 if (filterType === 'low_stock') {
-                    // Query for items with status containing 'Ruptura' or 'Crítico' (flexible matching)
+                    // Ruptura ou Crítico
                     query = query.or('status_ruptura.ilike.%Ruptura%,status_ruptura.ilike.%Crítico%');
+                } else if (filterType === 'excess') {
+                    // Excesso (capital parado, sobrando)
+                    query = query.ilike('status_ruptura', '%Excesso%');
                 } else if (filterType === 'category' && filterValue) {
                     // 'categoria' column does not exist in dados_estoque, searching in description as fallback
                     query = query.ilike('produto_descricao', `%${filterValue}%`);

@@ -10,9 +10,9 @@ const google = createGoogleGenerativeAI({
 });
 
 const models = [
-    'gemini-3-pro-preview',
+    'gemini-2.5-flash',
+    'gemini-2.5-pro',
     'gemini-3-flash-preview',
-    'gemini-2.5-flash'
 ];
 
 async function verifyModels() {
