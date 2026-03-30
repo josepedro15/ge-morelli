@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import { supabase } from "@/lib/supabase";
+import { getSupabaseAnon } from "@/lib/supabase";
 
 let serviceClient: SupabaseClient | null = null;
 
@@ -18,5 +18,5 @@ export function getSupabaseForServer(): SupabaseClient {
         }
         return serviceClient;
     }
-    return supabase;
+    return getSupabaseAnon();
 }
