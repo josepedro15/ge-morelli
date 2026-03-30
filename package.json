@@ -2,6 +2,11 @@
   "name": "gerente-de-estoque",
   "private": true,
   "workspaces": ["frontend"],
+  "dependencies": {
+    "next": "16.0.7",
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
+  },
   "scripts": {
     "build": "npm run build -w frontend",
     "dev": "npm run dev -w frontend",
