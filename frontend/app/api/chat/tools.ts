@@ -159,28 +159,48 @@ USE QUANDO:
 - Você detectar "Ruptura" ou "Baixa Cobertura".`,
         parameters: z.object({
             sku: z.string().describe('SKU do produto principal.'),
-            currentStock: z.number().describe('Estoque atual.'),
-            monthlySales: z.number().describe('Venda média mensal (giro).'),
-            leadTimeDays: z.number().default(7).describe('Tempo de entrega do fornecedor em dias.'),
-            safetyStockDays: z.number().default(15).describe('Dias de margem de segurança desejada.')
+            currentStock: z.coerce.number().describe('Estoque atual.'),
+            monthlySales: z.coerce.number().describe('Venda média mensal (giro).'),
+            leadTimeDays: z.coerce.number().default(7).describe('Tempo de entrega do fornecedor em dias.'),
+            safetyStockDays: z.coerce.number().default(15).describe('Dias de margem de segurança desejada.')
         }),
-        execute: async ({ sku, currentStock, monthlySales, leadTimeDays, safetyStockDays }: { sku: string, currentStock: number, monthlySales: number, leadTimeDays: number, safetyStockDays: number }) => {
+        execute: async (raw: { sku: string; currentStock: number; monthlySales: number; leadTimeDays: number; safetyStockDays: number }) => {
+            const sku = String(raw.sku ?? '').trim();
+            const currentStock = Number(raw.currentStock);
+            const monthlySales = Number(raw.monthlySales);
+            const leadTimeDays = Number.isFinite(Number(raw.leadTimeDays)) ? Number(raw.leadTimeDays) : 7;
+            const safetyStockDays = Number.isFinite(Number(raw.safetyStockDays)) ? Number(raw.safetyStockDays) : 15;
+
+            if (!sku) {
+                return { error: 'SKU inválido ou ausente. Informe o código do produto.' };
+            }
+            if (!Number.isFinite(currentStock) || currentStock < 0 || !Number.isFinite(monthlySales) || monthlySales < 0) {
+                return {
+                    error: `Estoque ou giro mensal inválidos. Use números (ex.: estoque atual e quantidade vendida por mês). Recebido: estoque=${String(raw.currentStock)}, giro mensal=${String(raw.monthlySales)}.`
+                };
+            }
+            if (!Number.isFinite(leadTimeDays) || leadTimeDays < 0 || !Number.isFinite(safetyStockDays) || safetyStockDays < 0) {
+                return { error: 'Prazo de entrega ou dias de segurança inválidos.' };
+            }
+
             const dailySales = monthlySales / 30;
             const consumptionDuringLeadTime = dailySales * leadTimeDays;
             const safetyStockQty = dailySales * safetyStockDays;
             const orderPoint = consumptionDuringLeadTime + safetyStockQty;
             const suggestQty = Math.max(0, orderPoint - currentStock);
 
+            const fmt = (n: number, d: number) => (Number.isFinite(n) ? n.toFixed(d) : '0');
+
             return {
                 sku,
                 status: currentStock < orderPoint ? 'REPOR' : 'CONFORTÁVEL',
                 calculation: {
-                    dailySales: dailySales.toFixed(2),
-                    leadTimeConsumption: consumptionDuringLeadTime.toFixed(1),
-                    safetyStock: safetyStockQty.toFixed(1),
-                    orderPoint: orderPoint.toFixed(1)
+                    dailySales: fmt(dailySales, 2),
+                    leadTimeConsumption: fmt(consumptionDuringLeadTime, 1),
+                    safetyStock: fmt(safetyStockQty, 1),
+                    orderPoint: fmt(orderPoint, 1)
                 },
-                suggestedPurchaseQuantity: Math.ceil(suggestQty),
+                suggestedPurchaseQuantity: Math.ceil(Number.isFinite(suggestQty) ? suggestQty : 0),
                 urgency: currentStock === 0 ? 'CRÍTICA' : (currentStock < consumptionDuringLeadTime ? 'ALTA' : 'NORMAL')
             };
         }

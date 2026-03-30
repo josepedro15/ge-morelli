@@ -1,51 +1,37 @@
-// @ts-nocheck
-import { openai } from '@ai-sdk/openai';
-import { streamText, tool } from 'ai';
-import { z } from 'zod';
-import { getStockAnalysis } from '@/app/actions/inventory';
+import { sendMessage } from '@/app/actions/chat';
 
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
     try {
-        const { messages } = await req.json();
-        const lastMessage = messages[messages.length - 1];
+        const body = await req.json().catch(() => null);
+        const messages = body?.messages;
 
-        // Ensure Webhook URL is available
-        const webhookUrl = process.env.N8N_CHAT_WEBHOOK;
-        if (!webhookUrl) {
-            return new Response("Configuração de Webhook ausente (N8N_CHAT_WEBHOOK)", { status: 500 });
+        if (!Array.isArray(messages) || messages.length === 0) {
+            return new Response('Corpo inválido: envie { messages: [{ role, content }, ...] }', { status: 400 });
         }
 
-        // Call N8N Webhook
-        const response = await fetch(webhookUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-                chatInput: lastMessage.content,
-                messages: messages, // Send full history if N8N needs it
-            }),
+        const last = messages[messages.length - 1];
+        const content = typeof last?.content === 'string' ? last.content : '';
+        if (!content.trim()) {
+            return new Response('Última mensagem sem conteúdo.', { status: 400 });
+        }
+
+        const history = messages
+            .slice(0, -1)
+            .filter((m: { role?: string }) => m.role === 'user' || m.role === 'assistant')
+            .map((m: { role: string; content?: string }) => ({
+                role: m.role as 'user' | 'assistant',
+                content: typeof m.content === 'string' ? m.content : ''
+            }));
+
+        const reply = await sendMessage(content.trim(), history);
+        return new Response(reply, {
+            status: 200,
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' }
         });
-
-        if (!response.ok) {
-            const errorText = await response.text();
-            return new Response(`Erro no N8N: ${errorText}`, { status: response.status });
-        }
-
-        // Assuming N8N returns the answer directly as JSON or Text
-        // If N8N returns { "output": "Hello" }
-        const data = await response.json();
-
-        // Extract the text response. Adjust based on your actual N8N output node.
-        // Common patterns: data.output, data.text, or just data[0].output
-        const reply = data.output || data.text || data.message || JSON.stringify(data);
-
-        return new Response(reply);
-
     } catch (error) {
-        console.error("Chat Error:", error);
-        return new Response("Erro interno no processamento do chat.", { status: 500 });
+        console.error('Chat API Error:', error);
+        return new Response('Erro interno no processamento do chat.', { status: 500 });
     }
 }

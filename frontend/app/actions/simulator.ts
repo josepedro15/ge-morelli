@@ -6,10 +6,7 @@ export async function runSimulation(formData: FormData) {
     const cost = Number(formData.get('cost'));
     const paymentTerms = formData.get('paymentTerms') as string;
 
-    // In a real app, we would make a POST to n8n here
-    // const response = await fetch('https://n8n.webhook.url/simulation', { body: JSON.stringify({...}) })
-
-    // MOCKING THE AI RESPONSE FOR DEMO
+    // MOCKING THE AI RESPONSE FOR DEMO (substituir por chamada a API interna se necessário)
     await new Promise(resolve => setTimeout(resolve, 2000)); // Simulate AI thinking time
 
     const totalInvestment = quantity * cost;

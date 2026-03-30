@@ -171,3 +171,24 @@
     @apply bg-background text-foreground;
   }
 }
+
+@layer utilities {
+  /* Scrollbar alinhada ao tema (evita faixa clara ao lado da lista em painéis escuros) */
+  .scrollbar-theme {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) var(--card);
+  }
+  .scrollbar-theme::-webkit-scrollbar {
+    width: 8px;
+  }
+  .scrollbar-theme::-webkit-scrollbar-track {
+    background: var(--card);
+  }
+  .scrollbar-theme::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 4px;
+  }
+  .scrollbar-theme::-webkit-scrollbar-thumb:hover {
+    background: var(--muted);
+  }
+}

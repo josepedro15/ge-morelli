@@ -5,8 +5,7 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { getUpcomingSeasonality } from "@/lib/seasonality";
-
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY ?? '';
+import { PRIMARY_GEMINI_MODEL_ID } from "@/lib/gemini";
 
 export interface OrderProposalItem {
     productId: string;
@@ -26,8 +25,9 @@ export interface OrderProposal {
 }
 
 export async function generateOrderProposal(supplierName: string, leadTimeDays: number = 7): Promise<{ success: boolean; data?: OrderProposal; error?: string }> {
-    if (!GEMINI_API_KEY) {
-        return { success: false, error: "GEMINI_API_KEY not configured." };
+    const geminiKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY || '';
+    if (!geminiKey) {
+        return { success: false, error: "Chave Google não configurada (GEMINI_API_KEY ou GOOGLE_GENERATIVE_AI_API_KEY)." };
     }
 
     try {
@@ -100,8 +100,8 @@ export async function generateOrderProposal(supplierName: string, leadTimeDays: 
             }
         `;
 
-        const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
-        const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
+        const genAI = new GoogleGenerativeAI(geminiKey);
+        const model = genAI.getGenerativeModel({ model: PRIMARY_GEMINI_MODEL_ID });
 
         const result = await model.generateContent({
             contents: [{ role: 'user', parts: [{ text: prompt }] }]

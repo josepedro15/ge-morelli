@@ -127,8 +127,8 @@ export function ChatMessageList({
                         )}
                     </div>
 
-                    {/* Message content */}
-                    <div className="flex-1 overflow-hidden">
+                    {/* Message content — min-w-0 evita corte horizontal de tabelas em layouts flex */}
+                    <div className="flex-1 min-w-0 overflow-x-auto overflow-y-visible">
                         <div className="mb-1 text-xs font-medium text-muted-foreground">
                             {msg.role === "user" ? "Você" : "Assistente"}
                         </div>

@@ -1,5 +1,7 @@
 # Arquitetura do Sistema
 
+Para **auditoria de inventário** (tabelas `inventory_*`, RLS 007/008 e uso de `SUPABASE_SERVICE_ROLE_KEY` no frontend), ver [INVENTORY_AUDIT.md](./INVENTORY_AUDIT.md).
+
 ## Fluxo Completo
 
 ```
@@ -14,7 +16,7 @@
                               │
                               ▼
 ┌─────────────────────────────────────────────────────────────────┐
-│                         n8n WORKFLOWS                           │
+│              Pipeline ETL / job agendado (3 fluxos)             │
 │  ┌────────────────┐ ┌───────────────┐ ┌───────────────────┐    │
 │  │analise_estoque │ │relat_fornec.  │ │pedidos_transito   │    │
 │  │ 4865 produtos  │ │ ~200 fornec.  │ │ N pedidos         │    │

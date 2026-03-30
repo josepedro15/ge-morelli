@@ -12,7 +12,7 @@ const ProductSidebar = dynamic(
     {
         ssr: false,
         loading: () => (
-            <div className="hidden lg:flex w-80 bg-card border-r border-border items-center justify-center">
+            <div className="hidden md:flex w-80 shrink-0 bg-card border-r border-border items-center justify-center">
                 <Loader2 size={24} className="animate-spin text-blue-400" />
             </div>
         )

@@ -20,16 +20,6 @@ const envVars: Record<string, EnvVarConfig> = {
         description: 'Chave anônima do Supabase'
     },
 
-    // N8N Webhooks
-    N8N_CHAT_WEBHOOK: {
-        required: false,
-        description: 'URL do webhook do chat n8n'
-    },
-    N8N_MARKETING_WEBHOOK_URL: {
-        required: false,
-        description: 'URL do webhook de marketing n8n'
-    },
-
     // Database (usado apenas se não usar Supabase diretamente)
     DB_USER: {
         required: false,

@@ -20,7 +20,8 @@ import {
     Truck,
     ShoppingCart,
     Sparkles,
-    History
+    History,
+    ClipboardList
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { signout } from "@/app/login/actions";
@@ -30,6 +31,7 @@ import { BranchSelector } from "@/components/layout/BranchSelector";
 const menuItems = [
     { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard" },
     { icon: Package, label: "Produtos", href: "/products", activeColor: "text-emerald-400" },
+    { icon: ClipboardList, label: "Inventário", href: "/inventory", activeColor: "text-teal-400" },
     { icon: Truck, label: "Fornecedores", href: "/suppliers", activeColor: "text-blue-400" },
     { icon: ShoppingCart, label: "Pedidos", href: "/orders", activeColor: "text-amber-400" },
     { icon: History, label: "Histórico de Pedidos", href: "/orders/history", activeColor: "text-amber-400" },

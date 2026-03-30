@@ -220,6 +220,9 @@ detalhe_calculado AS (
         END AS dias_cobertura_projetado,
         
         -- ========== STATUS DE RUPTURA AJUSTADO ==========
+        -- Ordem do CASE importa: sem vendas 60d ou cobertura >90d => Excesso antes de Crítico/Atenção.
+        -- Limiares (dias de cobertura): <7 Crítico; <=15 Atenção; <=90 Saudável; >90 Excesso (com vendas).
+        -- O frontend (normalizeStatus) mapeia rótulos com emoji para RUPTURA / CRÍTICO / ATENÇÃO / etc.
         CASE
             WHEN COALESCE(ea.estoque_total, 0) = 0 
                  AND COALESCE(et.qtd_em_transito, 0) = 0 

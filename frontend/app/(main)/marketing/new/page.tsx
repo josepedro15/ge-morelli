@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import {
     Search, Filter, ShoppingCart, Sparkles, AlertTriangle,
-    Check, X, Megaphone, Loader2, BarChart2, TrendingUp, Wand2, ShoppingBasket, Bot
+    Check, X, Megaphone, Loader2, BarChart2, TrendingUp, ShoppingBasket, Bot
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,11 +39,7 @@ import { getUpcomingSeasonality, SeasonalityEvent } from "@/lib/seasonality";
 import { CalendarDays } from "lucide-react";
 
 
-// Helper for Toast (if standard hook doesn't exist, I'll use a local mock or check imports later. 
-// Usually shadcn/ui has useToast in components/ui/use-toast)
-// I'll assume standard shadcn setup.
-
-const LIMIT = 50;
+const PAGE_LIMIT = 50;
 
 export default function MarketingPage() {
     const searchParams = useSearchParams();
@@ -72,7 +68,6 @@ export default function MarketingPage() {
     // Pagination
     const [offset, setOffset] = useState(0);
     const [hasMore, setHasMore] = useState(true);
-    const LIMIT = 50;
 
     // Initial Load
     useEffect(() => {
@@ -93,11 +88,10 @@ export default function MarketingPage() {
     const [activeFilters, setActiveFilters] = useState<Set<string>>(new Set(['ALL']));
     const [counts, setCounts] = useState<Record<string, number>>({});
 
-    // Selection
-    const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-
     // Strategy Result
     const [strategy, setStrategy] = useState<CampaignStrategy | null>(null);
+
+    const [cart, setCart] = useState<ProductCandidateMarketing[]>([]);
 
     // Initial Load & Filter Change
     useEffect(() => {
@@ -148,7 +142,7 @@ export default function MarketingPage() {
         try {
             const currentOffset = reset ? 0 : offset;
 
-            const filters: any = { limit: LIMIT, offset: currentOffset };
+            const filters: Parameters<typeof getMarketingProducts>[0] = { limit: PAGE_LIMIT, offset: currentOffset };
             if (search.length > 2) filters.search = search;
             if (minStock && Number(minStock) > 0) filters.minStock = Number(minStock);
             if (selectedCategory && selectedCategory !== 'ALL') filters.categories = [selectedCategory];
@@ -180,16 +174,26 @@ export default function MarketingPage() {
                 if (trends.length > 0) filters.trends = trends;
             }
 
-            const data = await getMarketingProducts(filters);
+            const result = await getMarketingProducts(filters);
+            if (!result.ok) {
+                setError(result.error);
+                if (reset) {
+                    setProducts([]);
+                    setOffset(0);
+                }
+                setHasMore(false);
+                return;
+            }
+            const data = result.products;
 
             if (reset) {
                 setProducts(data);
-                setOffset(LIMIT);
+                setOffset(PAGE_LIMIT);
             } else {
                 setProducts(prev => [...prev, ...data]);
-                setOffset(prev => prev + LIMIT);
+                setOffset(prev => prev + PAGE_LIMIT);
             }
-            setHasMore(data.length === LIMIT);
+            setHasMore(data.length === PAGE_LIMIT);
 
         } catch (e) {
             console.error(e);
@@ -198,27 +202,6 @@ export default function MarketingPage() {
             setLoading(false);
         }
     }
-
-    // Handle Selection
-    const toggleProduct = (id: string) => {
-        const newSet = new Set(selectedIds);
-        if (newSet.has(id)) newSet.delete(id);
-        else newSet.add(id);
-        setSelectedIds(newSet);
-    };
-
-    const selectedProducts = useMemo(() => {
-        return products.filter(p => selectedIds.has(p.id));
-        // Note: If we paginate/filter out selected products from the main list, we might lose them here.
-        // In a real app we'd keep a separate 'cart' state with full product objects.
-        // For simplicity, we assume they remain in the list or we need to manage 'cartProducts' separately.
-    }, [products, selectedIds]);
-
-    // To persist selected products across filter changes, we should maintain a separate 'cart' 
-    // but for this MVP, let's just assume we only select from visible. 
-    // Refinement: Add a `cart` state.
-
-    const [cart, setCart] = useState<ProductCandidateMarketing[]>([]);
 
     const handleAddToCart = (product: ProductCandidateMarketing) => {
         if (cart.find(p => p.id === product.id)) {
@@ -252,11 +235,10 @@ export default function MarketingPage() {
     }, [cart]);
 
     // Action: Generate
-    const handleGenerate = async () => {
+    const handleGenerate = useCallback(async () => {
         if (cart.length === 0) return;
         setGenerating(true);
         try {
-            // Determine Context based on Mix
             const aCount = cart.filter(p => p.abc === 'A').length;
             const cCount = cart.filter(p => p.abc === 'C').length;
             let context = "Campanha de Varejo Geral";
@@ -275,17 +257,17 @@ export default function MarketingPage() {
             console.error(e);
             alert("Erro de conexão.");
         } finally {
-                setGenerating(false);
+            setGenerating(false);
         }
-    };
+    }, [cart]);
 
     // Disparar geração automática quando o carrinho foi preenchido pelo link do chat
     useEffect(() => {
         if (autoGenerateFromChatRef.current && cart.length > 0) {
             autoGenerateFromChatRef.current = false;
-            handleGenerate();
+            void handleGenerate();
         }
-    }, [cart]);
+    }, [cart, handleGenerate]);
 
     // Action: Send / Save
     const handleSend = async (finalStrategy: CampaignStrategy, visualUrl?: string) => {

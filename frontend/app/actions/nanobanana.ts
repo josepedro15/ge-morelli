@@ -1,17 +1,17 @@
 'use server';
 
 import { logger } from "@/lib/logger";
+import { PRIMARY_GEMINI_MODEL_ID } from "@/lib/gemini";
 
 const NANOBANANA_API_KEY = process.env.NANOBANANA_API_KEY || '';
 
 export async function generateMarketingImage(prompt: string, type: 'instagram' | 'pdv'): Promise<{ success: boolean; imageUrl?: string; error?: string }> {
-    if (!NANOBANANA_API_KEY) {
-        if (!process.env.GEMINI_API_KEY) {
-            return { success: false, error: "API Key not configured (NANOBANANA_API_KEY or GEMINI_API_KEY)." };
-        }
+    const fallbackKey = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+    if (!NANOBANANA_API_KEY && !fallbackKey) {
+        return { success: false, error: "API Key not configured (NANOBANANA_API_KEY or GEMINI_API_KEY or GOOGLE_GENERATIVE_AI_API_KEY)." };
     }
 
-    const apiKey = NANOBANANA_API_KEY || process.env.GEMINI_API_KEY;
+    const apiKey = NANOBANANA_API_KEY || fallbackKey!;
 
     try {
         let finalPrompt = prompt;
@@ -21,7 +21,7 @@ export async function generateMarketingImage(prompt: string, type: 'instagram' |
             finalPrompt = `Generate a high-quality retail poster image: ${prompt}. Clear clear, professional graphic design, suitable for printing.`;
         }
 
-        const targetUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        const targetUrl = `https://generativelanguage.googleapis.com/v1beta/models/${PRIMARY_GEMINI_MODEL_ID}:generateContent?key=${apiKey}`;
 
         const response = await fetch(targetUrl, {
             method: 'POST',

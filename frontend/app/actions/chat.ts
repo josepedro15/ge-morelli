@@ -10,6 +10,63 @@ interface ConversationMessage {
     content: string;
 }
 
+type PurchaseNeedsCalculation = {
+    dailySales: string;
+    leadTimeConsumption: string;
+    safetyStock: string;
+    orderPoint: string;
+};
+
+function isPurchaseNeedsToolOutput(o: unknown): o is {
+    sku: string;
+    calculation: PurchaseNeedsCalculation;
+    suggestedPurchaseQuantity?: number;
+    status?: string;
+    urgency?: string;
+    error?: string;
+} {
+    if (!o || typeof o !== 'object') return false;
+    const x = o as Record<string, unknown>;
+    if (Array.isArray(x.items)) return false;
+    if (typeof x.sku !== 'string') return false;
+    const calc = x.calculation;
+    if (!calc || typeof calc !== 'object') return false;
+    const c = calc as Record<string, unknown>;
+    return (
+        typeof c.dailySales === 'string' &&
+        typeof c.leadTimeConsumption === 'string' &&
+        typeof c.safetyStock === 'string' &&
+        typeof c.orderPoint === 'string'
+    );
+}
+
+function formatPurchaseNeedsForUser(o: {
+    sku: string;
+    calculation: PurchaseNeedsCalculation;
+    suggestedPurchaseQuantity?: number;
+    status?: string;
+    urgency?: string;
+    error?: string;
+}): string {
+    if (typeof o.error === 'string' && o.error.length > 0) {
+        return `Não foi possível calcular a reposição: ${o.error}`;
+    }
+    const c = o.calculation;
+    const qtd = o.suggestedPurchaseQuantity ?? 0;
+    return [
+        `### Sugestão de compra — SKU **${o.sku}**`,
+        '',
+        `- **Situação:** ${o.status ?? '-'}`,
+        `- **Urgência:** ${o.urgency ?? '-'}`,
+        `- **Ponto de pedido (PP):** ${c.orderPoint} un`,
+        `- **Consumo no prazo de entrega:** ${c.leadTimeConsumption} un`,
+        `- **Estoque de segurança (quantidade):** ${c.safetyStock} un`,
+        `- **Venda média diária:** ${c.dailySales} un/dia`,
+        '',
+        `**Quantidade sugerida de compra:** **${qtd}** un`,
+    ].join('\n');
+}
+
 // Versão COM memória - recebe histórico de conversa
 export async function sendMessage(
     message: string,
@@ -153,14 +210,15 @@ export async function sendMessage(
                         const step = result.steps[i];
                         // @ts-ignore
                         if (step.toolResults && step.toolResults.length > 0) {
-                            // @ts-ignore
-                            // A propriedade correta na SDK AI 3.x/4.x costuma ser 'result', mas vamos garantir
-                            const toolResObj = step.toolResults[0] as any;
-                            const toolOutput = toolResObj.result || toolResObj.output || toolResObj;
+                            const toolResultList = [...step.toolResults].reverse() as any[];
 
-                            console.log(`[Chat Action] Resultado recuperado do step ${i}: `, JSON.stringify(toolOutput));
+                            for (const toolResObj of toolResultList) {
+                                const toolOutput = toolResObj?.result ?? toolResObj?.output ?? toolResObj;
 
-                            if (toolOutput) {
+                                console.log(`[Chat Action] Resultado recuperado do step ${i}: `, JSON.stringify(toolOutput));
+
+                                if (!toolOutput) continue;
+
                                 // Tentar formatar melhor se for o formato conhecido count/items
                                 if (toolOutput.items && Array.isArray(toolOutput.items)) {
                                     const filterType = toolOutput.filterType as string | undefined;
@@ -219,11 +277,21 @@ export async function sendMessage(
                                     ).join('\n\n');
 
                                     finalResult = `${prefix}${tableHeader}\n${tableRows}${suffix}\n\n<!--\n>>> CONTEXTO ESTRATÉGICO PARA O AGENTE <<<\n${hiddenContext}\n-->`;
-                                } else if (toolOutput.message) {
-                                    finalResult = toolOutput.message;
-                                } else {
-                                    finalResult = `Dados encontrados: ${JSON.stringify(toolOutput)} `;
+                                    break;
                                 }
+                                if (isPurchaseNeedsToolOutput(toolOutput)) {
+                                    finalResult = formatPurchaseNeedsForUser(toolOutput);
+                                    break;
+                                }
+                                if (typeof toolOutput.error === 'string' && toolOutput.error.length > 0) {
+                                    finalResult = `Não foi possível concluir: ${toolOutput.error}`;
+                                    break;
+                                }
+                                if (toolOutput.message) {
+                                    finalResult = toolOutput.message;
+                                    break;
+                                }
+                                finalResult = `Dados encontrados: ${JSON.stringify(toolOutput)}`;
                                 break;
                             }
                         }

@@ -3,9 +3,7 @@
 import { supabase } from "@/lib/supabase";
 import { enforceRateLimit } from "@/lib/rateLimit";
 import { logger } from "@/lib/logger";
-
-// N8N Webhook URL - deve ser configurada via variável de ambiente
-const N8N_WEBHOOK_URL = process.env.N8N_MARKETING_WEBHOOK_URL || '';
+import { PRIMARY_GEMINI_MODEL_ID } from "@/lib/gemini";
 
 // Interface para dados do estoque do banco
 interface EstoqueRow {
@@ -37,8 +35,6 @@ export async function getExcessStockProducts(): Promise<ProductCandidate[]> {
         const { data, error } = await supabase
             .from('dados_estoque')
             .select('*')
-            // Filter for 'DETALHE' type
-            .eq('tipo_registro', 'DETALHE')
             // Order by highest coverage (Excess stock optimization)
             // Note: DB column is 'dias_de_cobertura' based on user screenshots
             .order('dias_de_cobertura', { ascending: false })
@@ -125,20 +121,10 @@ export async function generateCampaign(productIds: string[], options?: GenerateC
 
     logger.info("Starting Campaign Generation for IDs:", productIds, { action, context });
 
-    // Validar que a URL do webhook está configurada
-    if (!N8N_WEBHOOK_URL) {
-        logger.error("N8N_MARKETING_WEBHOOK_URL não configurada");
-        return {
-            success: false,
-            error: "Configuração de marketing ausente. Verifique N8N_MARKETING_WEBHOOK_URL."
-        };
-    }
-
     try {
-        // 0. Initialize Server Client for Auth
         const cookieStore = await cookies();
 
-        const supabase = createServerClient(
+        const supabaseAuth = createServerClient(
             process.env.NEXT_PUBLIC_SUPABASE_URL!,
             process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
             {
@@ -159,12 +145,10 @@ export async function generateCampaign(productIds: string[], options?: GenerateC
             }
         );
 
-        // 0b. Get User Context safely
-        const { data: { user } } = await supabase.auth.getUser();
+        const { data: { user } } = await supabaseAuth.auth.getUser();
         const userId = user?.id || 'anonymous';
         logger.debug("User ID (Server Auth):", userId);
 
-        // Apply rate limiting
         try {
             enforceRateLimit('marketing', userId);
         } catch (rateLimitError: any) {
@@ -174,98 +158,39 @@ export async function generateCampaign(productIds: string[], options?: GenerateC
             };
         }
 
-        // 1. Fetch full product details (using the same server client is fine)
-        const { data: products, error } = await supabase
-            .from('dados_estoque')
-            .select('*')
-            // Match against 'id_produto' (SKU equivalent)
-            .in('id_produto', productIds)
-            .eq('tipo_registro', 'DETALHE');
-
-        if (error) {
-            logger.error("Database Error fetching products:", error);
-            throw error;
-        }
-
-        if (!products || products.length === 0) {
+        const cart = await getMarketingProductsByIds(productIds);
+        if (!cart.length) {
             logger.warn("No products found for provided IDs");
-            throw new Error("Produtos não encontrados");
-        }
-
-        logger.info(`Found ${products.length} products. preparing payload...`);
-
-        // 2. Prepare Payload for AI - Enviar TODOS os dados do produto para análise completa
-        const payload = {
-            action: action,
-            user_id: userId,
-            products: products.map(p => ({
-                // Identificadores
-                sku: p.id_produto,
-                name: p.produto_descricao,
-                // Estoque e cobertura
-                stock: p.estoque_atual,
-                coverage: p.dias_de_cobertura,
-                daily_sales: p.media_diaria_venda,
-                // Financeiro
-                price: p.preco,
-                cost: p.custo,
-                margin: p.margem_percentual,
-                // Classificação ABC - ESSENCIAL para validar mix
-                abc_curve: p.classe_abc,
-                status: p.status_ruptura,
-                // Dados adicionais úteis
-                unit: p.unidade_medida,
-                supplier: p.fornecedor,
-                category: p.categoria
-            })),
-            date: new Date().toISOString().split('T')[0],
-            context: context
-        };
-
-        logger.debug("Sending Payload to N8N:", JSON.stringify(payload, null, 2));
-
-        // 3. Send to N8N
-        const response = await fetch(N8N_WEBHOOK_URL, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
-        });
-
-        logger.debug(`N8N Response Status: ${response.status} ${response.statusText}`);
-
-        if (!response.ok) {
-            const text = await response.text();
-            logger.error("N8N Error Body:", text);
-            throw new Error(`Erro no N8N: ${response.statusText}`);
-        }
-
-        let aiResult = await response.json();
-        logger.info("N8N Success Response received");
-
-        // Handle N8N returning an array (common with 'All Incoming Items')
-        if (Array.isArray(aiResult) && aiResult.length > 0) {
-            logger.debug("N8N returned an array, using first item.");
-            aiResult = aiResult[0];
-        }
-
-        // 4. Return formatted result
-        if (aiResult.channels) {
-            logger.debug("Instagram keys:", Object.keys(aiResult.channels.instagram || {}));
-            logger.debug("Physical keys:", Object.keys(aiResult.channels.physical || {}));
-            logger.debug("Instagram has image:", !!(aiResult.channels.instagram?.image || aiResult.channels.instagram?.imageBase64));
-            return aiResult;
-        } else {
             return {
-                success: true,
-                campaign: aiResult
-            }
+                success: false,
+                error: "Produtos não encontrados."
+            };
         }
 
+        logger.info(`Found ${cart.length} products. Calling Gemini...`);
+
+        const gemini = await generateCampaignWithGemini(cart, `[action: ${action}] ${context}`);
+        if (!gemini.success || !gemini.data) {
+            return {
+                success: false,
+                error: gemini.error || "Falha ao gerar campanha com o modelo de IA."
+            };
+        }
+
+        const data = gemini.data;
+        if (data.channels && Object.keys(data.channels).length > 0) {
+            logger.debug("Campaign channels:", Object.keys(data.channels));
+            return data;
+        }
+        return {
+            success: true,
+            campaign: data
+        };
     } catch (e) {
         logger.error("Campaign Generation Critical Error:", e);
         return {
             success: false,
-            error: "Falha ao conectar com o Agente de Marketing."
+            error: e instanceof Error ? e.message : "Falha ao gerar campanha."
         };
     }
 }
@@ -478,7 +403,47 @@ export interface ProductCandidateMarketing {
     supplier?: string;
 }
 
-export async function getMarketingProducts(filters: { search?: string; curves?: string[]; categories?: string[]; minStock?: number; limit?: number; offset?: number; statuses?: string[]; trends?: string[] } = {}): Promise<ProductCandidateMarketing[]> {
+/** Aceita classe_abc como A/a, B/b, C/c (evita lista vazia com chip ativo e contagem > 0). */
+function expandAbcCurveValues(curves: string[]): string[] {
+    const out = new Set<string>();
+    for (const c of curves) {
+        const u = String(c).toUpperCase().trim();
+        if (u === 'A' || u === 'B' || u === 'C') {
+            out.add(u);
+            out.add(u.toLowerCase());
+        }
+    }
+    return Array.from(out);
+}
+
+function normalizeClasseAbc(value: unknown): string {
+    const s = String(value ?? 'C').trim();
+    if (!s) return 'C';
+    const u = s.toUpperCase();
+    if (u === 'A' || u === 'B' || u === 'C') return u;
+    return 'C';
+}
+
+function mapRowToProductCandidateMarketing(item: Record<string, unknown>): ProductCandidateMarketing {
+    return {
+        id: item.id_produto as string,
+        name: item.produto_descricao as string,
+        stock: Number(item.estoque_atual || 0),
+        price: Number(item.preco || 0),
+        cost: Number(item.custo || 0),
+        coverage: Number(item.dias_de_cobertura || 0),
+        abc: normalizeClasseAbc(item.classe_abc),
+        category: (item.categoria as string) || 'Geral',
+        status: item.status_ruptura as string,
+        supplier: item.fornecedor as string
+    };
+}
+
+export type GetMarketingProductsResult =
+    | { ok: true; products: ProductCandidateMarketing[] }
+    | { ok: false; error: string };
+
+export async function getMarketingProducts(filters: { search?: string; curves?: string[]; categories?: string[]; minStock?: number; limit?: number; offset?: number; statuses?: string[]; trends?: string[] } = {}): Promise<GetMarketingProductsResult> {
     const { createServerClient } = await import("@supabase/ssr");
     const { cookies } = await import("next/headers");
     const cookieStore = await cookies();
@@ -496,28 +461,26 @@ export async function getMarketingProducts(filters: { search?: string; curves?: 
     );
     let query = supabase.from('dados_estoque').select('*');
     if (filters.search) query = query.ilike('produto_descricao', `%${filters.search}%`);
-    if (filters.curves?.length) query = query.in('classe_abc', filters.curves);
+    if (filters.curves?.length) {
+        const expanded = expandAbcCurveValues(filters.curves);
+        if (expanded.length) query = query.in('classe_abc', expanded);
+    }
     if (filters.categories?.length) query = query.in('categoria', filters.categories);
     if (filters.minStock !== undefined) query = query.gte('estoque_atual', filters.minStock);
     if (filters.statuses?.length) query = query.in('status_ruptura', filters.statuses);
     if (filters.trends?.length) query = query.in('tendencia', filters.trends);
     const limit = filters.limit ?? 50;
     const offset = filters.offset ?? 0;
-    query = query.range(offset, offset + limit - 1);
+    query = query.order('id_produto', { ascending: true }).range(offset, offset + limit - 1);
     const { data, error } = await query;
-    if (error) { logger.error("getMarketingProducts:", error); return []; }
-    return (data || []).map((item: Record<string, unknown>) => ({
-        id: item.id_produto as string,
-        name: item.produto_descricao as string,
-        stock: Number(item.estoque_atual || 0),
-        price: Number(item.preco || 0),
-        cost: Number(item.custo || 0),
-        coverage: Number(item.dias_de_cobertura || 0),
-        abc: (item.classe_abc as string) || 'C',
-        category: (item.categoria as string) || 'Geral',
-        status: item.status_ruptura as string,
-        supplier: item.fornecedor as string
-    }));
+    if (error) {
+        logger.error("getMarketingProducts:", error);
+        return { ok: false, error: error.message || 'Erro ao consultar produtos no banco.' };
+    }
+    return {
+        ok: true,
+        products: (data || []).map((item: Record<string, unknown>) => mapRowToProductCandidateMarketing(item))
+    };
 }
 
 /** Busca produtos por IDs (ex.: vindos do chat para criar campanha). */
@@ -546,18 +509,7 @@ export async function getMarketingProductsByIds(ids: string[]): Promise<ProductC
         logger.error("getMarketingProductsByIds:", error);
         return [];
     }
-    return (data || []).map((item: Record<string, unknown>) => ({
-        id: item.id_produto as string,
-        name: item.produto_descricao as string,
-        stock: Number(item.estoque_atual || 0),
-        price: Number(item.preco || 0),
-        cost: Number(item.custo || 0),
-        coverage: Number(item.dias_de_cobertura || 0),
-        abc: (item.classe_abc as string) || 'C',
-        category: (item.categoria as string) || 'Geral',
-        status: item.status_ruptura as string,
-        supplier: item.fornecedor as string
-    }));
+    return (data || []).map((item: Record<string, unknown>) => mapRowToProductCandidateMarketing(item));
 }
 
 export async function getCategories(): Promise<string[]> {
@@ -598,22 +550,14 @@ export async function getBestCampaignCandidates(strategy: 'clearance' | 'attract
         }
     );
     let query = supabase.from('dados_estoque').select('*');
-    if (strategy === 'clearance') query = query.eq('classe_abc', 'C').order('estoque_atual', { ascending: false }).limit(5);
-    else query = query.eq('classe_abc', 'A').gte('estoque_atual', 20).order('estoque_atual', { ascending: false }).limit(3);
+    if (strategy === 'clearance') {
+        query = query.in('classe_abc', expandAbcCurveValues(['C'])).order('estoque_atual', { ascending: false }).limit(5);
+    } else {
+        query = query.in('classe_abc', expandAbcCurveValues(['A'])).gte('estoque_atual', 20).order('estoque_atual', { ascending: false }).limit(3);
+    }
     const { data, error } = await query;
     if (error) { logger.error("getBestCampaignCandidates:", error); return []; }
-    return (data || []).map((item: Record<string, unknown>) => ({
-        id: item.id_produto as string,
-        name: item.produto_descricao as string,
-        stock: Number(item.estoque_atual || 0),
-        price: Number(item.preco || 0),
-        cost: Number(item.custo || 0),
-        coverage: Number(item.dias_de_cobertura || 0),
-        abc: (item.classe_abc as string) || 'C',
-        category: (item.categoria as string) || 'Geral',
-        status: item.status_ruptura as string,
-        supplier: item.fornecedor as string
-    }));
+    return (data || []).map((item: Record<string, unknown>) => mapRowToProductCandidateMarketing(item));
 }
 
 export async function getFilterCounts(): Promise<Record<string, number>> {
@@ -632,12 +576,19 @@ export async function getFilterCounts(): Promise<Record<string, number>> {
             }
         }
     );
-    const count = (col: string, val: string) => supabase.from('dados_estoque').select('*', { count: 'exact', head: true }).eq(col, val);
+    const baseCount = () => supabase.from('dados_estoque').select('*', { count: 'exact', head: true });
     const [rAll, rA, rB, rC, rEx, rSau, rAte, rCri, rCai, rSub, rEst] = await Promise.all([
-        supabase.from('dados_estoque').select('*', { count: 'exact', head: true }),
-        count('classe_abc', 'A'), count('classe_abc', 'B'), count('classe_abc', 'C'),
-        count('status_ruptura', '⚪ Excesso'), count('status_ruptura', '🟢 Saudável'), count('status_ruptura', '🟡 Atenção'), count('status_ruptura', '🟠 Crítico'),
-        count('tendencia', '📉 Caindo'), count('tendencia', '📈 Subindo'), count('tendencia', '➡️ Estável')
+        baseCount(),
+        baseCount().in('classe_abc', expandAbcCurveValues(['A'])),
+        baseCount().in('classe_abc', expandAbcCurveValues(['B'])),
+        baseCount().in('classe_abc', expandAbcCurveValues(['C'])),
+        baseCount().eq('status_ruptura', '⚪ Excesso'),
+        baseCount().eq('status_ruptura', '🟢 Saudável'),
+        baseCount().eq('status_ruptura', '🟡 Atenção'),
+        baseCount().eq('status_ruptura', '🟠 Crítico'),
+        baseCount().eq('tendencia', '📉 Caindo'),
+        baseCount().in('tendencia', ['📈 Subindo', '📈 Novo']),
+        baseCount().eq('tendencia', '➡️ Estável')
     ]);
     const getCount = (r: { count?: number | null }) => r?.count ?? 0;
     return {
@@ -674,14 +625,63 @@ export async function saveCampaignForCurrentUser(campaign: CampaignStrategy, pro
     return saveCampaign(userId, campaign, products, undefined, undefined, instagramImageUrl, physicalImageUrl);
 }
 
+const DEFAULT_VERBA_FALLBACK = 3000;
+
+const num = (v: unknown, fallback = 0): number => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : fallback;
+};
+
+/** Garante números finitos e verba de divulgação exibível no BudgetOptimizer (evita NaN). Não exportar: em 'use server' só ações async podem ser exportadas. */
+function sanitizeCampaignStrategy(data: CampaignStrategy): CampaignStrategy {
+    const out: CampaignStrategy = { ...data, report: { ...data.report } };
+    if (Array.isArray(data.pricing_strategy)) {
+        out.pricing_strategy = data.pricing_strategy.map((row) => {
+            const cost = num(row.cost, 0);
+            const orig = row.original_price != null ? num(row.original_price, NaN) : NaN;
+            const suggested = Math.max(0, num(row.suggested_price, 0));
+            return {
+                ...row,
+                cost,
+                original_price: Number.isFinite(orig) ? orig : undefined,
+                suggested_price: suggested,
+                discount_percent: num(row.discount_percent, 0),
+                margin_percent: num(row.margin_percent, 0),
+            };
+        });
+    }
+    if (data.dissemination_strategy) {
+        const ds = { ...data.dissemination_strategy };
+        const ba = ds.budget_allocation;
+        const totalRaw = num(ba?.total_suggestion, NaN);
+        const total_suggestion = Number.isFinite(totalRaw) && totalRaw >= 0 ? totalRaw : DEFAULT_VERBA_FALLBACK;
+        const allocations = (ba?.allocations ?? []).map((a) => ({
+            channel: String(a.channel ?? ""),
+            percentage: Math.min(100, Math.max(0, num(a.percentage, 0))),
+            rationale: String(a.rationale ?? ""),
+        }));
+        ds.budget_allocation = { total_suggestion, allocations };
+        out.dissemination_strategy = ds;
+    }
+    return out;
+}
+
 export async function generateCampaignWithGemini(products: ProductCandidateMarketing[], context: string): Promise<{ success: boolean; data?: CampaignStrategy; error?: string }> {
     const { GoogleGenerativeAI } = await import("@google/generative-ai");
     const { getUpcomingSeasonality } = await import("@/lib/seasonality");
-    const key = process.env.GEMINI_API_KEY;
-    if (!key) return { success: false, error: "GEMINI_API_KEY não configurada." };
+    const key = process.env.GEMINI_API_KEY || process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+    if (!key) {
+        return { success: false, error: "Chave de API Google não configurada (GEMINI_API_KEY ou GOOGLE_GENERATIVE_AI_API_KEY)." };
+    }
     try {
+        const userId = await getCurrentUserId();
+        try {
+            enforceRateLimit('marketing', userId ?? 'anonymous');
+        } catch {
+            return { success: false, error: 'Muitas gerações em pouco tempo. Aguarde um minuto e tente novamente.' };
+        }
         const genAI = new GoogleGenerativeAI(key);
-        const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
+        const model = genAI.getGenerativeModel({ model: PRIMARY_GEMINI_MODEL_ID });
         const events = getUpcomingSeasonality();
         let seasonalityText = "";
         if (events.length > 0) {
@@ -689,10 +689,16 @@ export async function generateCampaignWithGemini(products: ProductCandidateMarke
             seasonalityText = `SEASONALITY: ${next.name} em ${next.daysUntil} dias. ${next.description}`;
         }
         const productList = products.map(p => `- ${p.name} (Curva ${p.abc}) | R$${p.price} | Estoque: ${p.stock}`).join('\n');
-        const prompt = `You are a Senior Retail Marketing Strategist. CONTEXT: "${context}" ${seasonalityText} PRODUCTS: ${productList} Return ONLY valid JSON (no markdown). Structure: report: { title, hook, target_audience, coherence_analysis, mix_feedback }, pricing_strategy: [ { product_name, cost, original_price, suggested_price, discount_percent, margin_percent, tactic } ], dissemination_strategy: { channels[], tactics[], budget_allocation: { total_suggestion, allocations: [ { channel, percentage, rationale } ] }, timeline: [ { day, title, description } ], estimated_reach }, channels: { whatsapp: { script, script_options[], trigger }, instagram: { copy, copy_options[], image_prompt, image_options: [ { title, prompt } ] }, physical: { headline, subheadline, offer, layout, image_prompt, image_options: [ { title, prompt } ] } } }`;
+        const prompt = `You are a Senior Retail Marketing Strategist. CONTEXT: "${context}" ${seasonalityText} PRODUCTS: ${productList}
+Return ONLY valid JSON (no markdown). All monetary values must be numbers in Brazilian Reais (BRL) with 2 decimal places where applicable.
+Rules:
+- pricing_strategy: each row must have numeric cost, original_price, suggested_price (>= 0), discount_percent, margin_percent (margin may be negative for loss leaders). suggested_price is in BRL (e.g. 0.48 not 0.48 cents ambiguity).
+- dissemination_strategy.budget_allocation.total_suggestion: REQUIRED positive number (total campaign budget in BRL, e.g. 1500 to 8000 for a small retail campaign). Never omit or use null.
+- budget_allocation.allocations: each percentage 0-100; channels should sum to about 100%.
+Structure: report: { title, hook, target_audience, coherence_analysis, mix_feedback }, pricing_strategy: [ { product_name, cost, original_price, suggested_price, discount_percent, margin_percent, tactic } ], dissemination_strategy: { channels[], tactics[], budget_allocation: { total_suggestion, allocations: [ { channel, percentage, rationale } ] }, timeline: [ { day, title, description } ], estimated_reach }, channels: { whatsapp: { script, script_options[], trigger }, instagram: { copy, copy_options[], image_prompt, image_options: [ { title, prompt } ] }, physical: { headline, subheadline, offer, layout, image_prompt, image_options: [ { title, prompt } ] } } }`;
         const result = await model.generateContent({ contents: [{ role: 'user', parts: [{ text: prompt }] }] });
         let text = result.response.text().replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
-        const data = JSON.parse(text) as CampaignStrategy;
+        const data = sanitizeCampaignStrategy(JSON.parse(text) as CampaignStrategy);
         return { success: true, data };
     } catch (e) {
         logger.error("generateCampaignWithGemini:", e);

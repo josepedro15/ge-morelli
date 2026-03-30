@@ -1,6 +1,7 @@
 "use server";
 
-import { supabase } from "@/lib/supabase";
+import { unstable_cache } from "next/cache";
+import { getSupabaseForServer } from "@/lib/supabaseService";
 import { DadosEstoque, ResumoEstoque } from "@/types/estoque";
 import { logger } from "@/lib/logger";
 
@@ -38,6 +39,7 @@ export async function getStockDataPaginated(
     filters?: StockFilters
 ): Promise<PaginatedStockResult> {
     try {
+        const supabase = getSupabaseForServer();
         const from = (page - 1) * pageSize;
 
         let query = supabase
@@ -63,6 +65,12 @@ export async function getStockDataPaginated(
             } else {
                 query = query.ilike('alerta_estoque', `%${filters.alerta}%`);
             }
+        }
+        if (filters?.minCoverage !== undefined && filters.minCoverage !== null) {
+            query = query.gte('dias_de_cobertura', filters.minCoverage);
+        }
+        if (filters?.maxCoverage !== undefined && filters.maxCoverage !== null) {
+            query = query.lte('dias_de_cobertura', filters.maxCoverage);
         }
 
         const { data, count, error } = await query;
@@ -118,6 +126,7 @@ export async function getStockDataPaginated(
  */
 export async function getStockData(): Promise<StockData> {
     try {
+        const supabase = getSupabaseForServer();
         const PAGE_SIZE = 1000;
         let allData: DadosEstoque[] = [];
         let from = 0;
@@ -202,18 +211,17 @@ export async function getStockData(): Promise<StockData> {
     }
 }
 
-// Deprecated: kept for backward compatibility
-export async function getStockAnalysis() {
-    return [];
+/**
+ * Lista completa de produtos para auditoria/lotes mensais; cache de 60s alivia leituras repetidas.
+ */
+export async function getStockDataCachedForInventory(): Promise<DadosEstoque[]> {
+    return unstable_cache(
+        async () => {
+            const { produtos } = await getStockData();
+            return produtos;
+        },
+        ["inventory-audit-stock-snapshot"],
+        { revalidate: 60 }
+    )();
 }
 
-export interface Supplier {
-    id_fornecedor: number;
-    nome_fornecedor: string;
-    cidade: string;
-    lead_time_padrao: number;
-}
-
-export async function getSuppliers(): Promise<Supplier[]> {
-    return [];
-}

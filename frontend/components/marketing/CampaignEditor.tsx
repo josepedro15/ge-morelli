@@ -303,17 +303,23 @@ export function CampaignEditor({ strategy, onBack, onSend, isSending }: Campaign
                                                         <td className="text-right py-2 px-1">
                                                             <Input
                                                                 type="number"
+                                                                min={0}
+                                                                step={0.01}
                                                                 className="h-8 w-full text-right"
                                                                 value={item.cost}
                                                                 onChange={e => handlePriceUpdate(idx, 'cost', Number(e.target.value))}
                                                             />
                                                         </td>
                                                         <td className="text-right py-2 px-1 text-muted-foreground line-through">
-                                                            R$ {item.original_price?.toFixed(2)}
+                                                            {item.original_price != null && Number.isFinite(Number(item.original_price))
+                                                                ? `R$ ${Number(item.original_price).toFixed(2)}`
+                                                                : '—'}
                                                         </td>
                                                         <td className="text-right py-2 px-1">
                                                             <Input
                                                                 type="number"
+                                                                min={0}
+                                                                step={0.01}
                                                                 className="h-8 w-full text-right font-bold text-emerald-600"
                                                                 value={item.suggested_price}
                                                                 onChange={e => handlePriceUpdate(idx, 'suggested_price', Number(e.target.value))}
@@ -322,13 +328,19 @@ export function CampaignEditor({ strategy, onBack, onSend, isSending }: Campaign
                                                         <td className="text-right py-2 px-1">
                                                             <Input
                                                                 type="number"
+                                                                min={0}
+                                                                step={0.1}
                                                                 className="h-8 w-full text-right text-red-500"
                                                                 value={item.discount_percent}
                                                                 onChange={e => handlePriceUpdate(idx, 'discount_percent', Number(e.target.value))}
                                                             />
                                                         </td>
                                                         <td className="text-right py-2 px-1">
-                                                            <div className="flex items-center justify-end h-8 text-xs">{item.margin_percent}%</div>
+                                                            <div className="flex items-center justify-end h-8 text-xs">
+                                                                {Number.isFinite(Number(item.margin_percent))
+                                                                    ? `${item.margin_percent}%`
+                                                                    : '—'}
+                                                            </div>
                                                         </td>
                                                         <td className="pl-4 py-2">
                                                             <Input

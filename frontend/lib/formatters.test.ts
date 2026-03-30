@@ -35,12 +35,17 @@ describe('normalizeStatus', () => {
         expect(normalizeStatus(undefined)).toBe('DESCONHECIDO');
     });
 
-    it('deve normalizar variações de CRÍTICO', () => {
+    it('deve normalizar variações de CRÍTICO e RUPTURA', () => {
         expect(normalizeStatus('CRÍTICO')).toBe('CRÍTICO');
         expect(normalizeStatus('CRITICO')).toBe('CRÍTICO');
         expect(normalizeStatus('crítico')).toBe('CRÍTICO');
-        expect(normalizeStatus('🔴 RUPTURA')).toBe('CRÍTICO');
-        expect(normalizeStatus('RUPTURA')).toBe('CRÍTICO');
+        expect(normalizeStatus('🟠 Crítico')).toBe('CRÍTICO');
+        expect(normalizeStatus('🔴 RUPTURA')).toBe('RUPTURA');
+        expect(normalizeStatus('RUPTURA')).toBe('RUPTURA');
+    });
+
+    it('deve mapear OK (legado) para SAUDÁVEL', () => {
+        expect(normalizeStatus('🟢 OK')).toBe('SAUDÁVEL');
     });
 
     it('deve normalizar variações de ATENÇÃO', () => {

@@ -1,4 +1,6 @@
-# SQL para n8n - Sincronização
+# SQL de sincronização (Supabase)
+
+Scripts de exemplo para popular as tabelas a partir de linhas JSON (ex.: pipeline ETL, job agendado ou script próprio). Os placeholders `{{ $json.campo }}` seguem o padrão de expressões de templates; adapte ao seu runtime.
 
 ## Workflow 1: Sync dados_estoque
 

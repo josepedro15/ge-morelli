@@ -28,6 +28,8 @@ export const normalizeStatus = (status: string | null | undefined): string => {
     if (upper.includes('ATENÇÃO') || upper.includes('ATENCAO')) return 'ATENÇÃO';
     if (upper.includes('EXCESSO')) return 'EXCESSO';
     if (upper.includes('SAUDÁVEL') || upper.includes('SAUDAVEL') || upper.includes('NORMAL')) return 'SAUDÁVEL';
+    // SQL / legado: rótulo "OK" sem "Saudável"
+    if (/\bOK\b/.test(upper) && !upper.includes('RUPTURA')) return 'SAUDÁVEL';
 
     return status; // Return original if no match
 };

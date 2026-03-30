@@ -253,13 +253,6 @@ export function ChatInterface({ fullPage = false, hideHeader = false }: { fullPa
         }
 
         try {
-            // Enviar comando de reset para o webhook
-            try {
-                await sendMessage('/reset', []);
-            } catch (err) {
-                console.error("Erro ao enviar /reset para webhook:", err);
-            }
-
             await clearChatSession(userId, sessionId);
 
             // Cria nova sessão
@@ -807,8 +800,7 @@ Com base nesses números do dashboard, responda: (1) onde estou perdendo dinheir
                 let jsonString = response;
                 let textContent = '';
 
-                // NOVA LÓGICA: Detectar formato "json {...}" seguido de markdown
-                // Este é o formato do roteador n8n que retorna metadados + conteúdo
+                // Detectar formato "json {...}" seguido de markdown (roteamento legado)
                 if (response.toLowerCase().startsWith('json')) {
                     // Encontrar onde o JSON termina (balanceando chaves)
                     const jsonStartIndex = response.indexOf('{');
@@ -887,12 +879,12 @@ Com base nesses números do dashboard, responda: (1) onde estou perdendo dinheir
                 console.log("🔍 Tentando parse de JSON:", jsonString.substring(0, 100) + "...");
                 let parsed = JSON.parse(jsonString);
 
-                // Se n8n retornar um array (comum em 'All Incoming Items'), pega o primeiro item
+                // Se a resposta for um array JSON, usar o primeiro item
                 if (Array.isArray(parsed) && parsed.length > 0) {
                     parsed = parsed[0];
                 }
 
-                // DETECTAR RESPOSTA DE ROTEAMENTO N8N (tem intent, route, entities, etc.)
+                // Resposta de roteamento legado (intent, route, entities, etc.)
                 if (parsed.intent || parsed.route || parsed.entities) {
                     // Esta é uma resposta de roteamento, não o conteúdo real
                     // Verificar se tem content_from_memory ou original_question
@@ -1155,7 +1147,7 @@ Com base nesses números do dashboard, responda: (1) onde estou perdendo dinheir
                                 <div
                                     key={msg.id}
                                     className={cn(
-                                        "flex gap-3 max-w-[80%]",
+                                        "flex gap-3 max-w-[80%] min-w-0",
                                         msg.role === "user" ? "ml-auto flex-row-reverse" : ""
                                     )}
                                 >
@@ -1176,7 +1168,7 @@ Com base nesses números do dashboard, responda: (1) onde estou perdendo dinheir
                                         )}
                                     </div>
                                     <div className={cn(
-                                        "rounded-2xl px-4 py-2 text-sm overflow-hidden",
+                                        "rounded-2xl px-4 py-2 text-sm min-w-0 max-w-full overflow-x-auto overflow-y-visible",
                                         msg.role === "assistant"
                                             ? "bg-card border border-border text-foreground rounded-tl-none"
                                             : "bg-blue-600 text-foreground rounded-tr-none"

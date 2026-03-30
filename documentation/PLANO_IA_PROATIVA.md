@@ -35,7 +35,7 @@ A IA deve **ir diretamente atrás da informação**, sem pedir permissão ou diz
 ---
 
 ## Se a IA ainda for reativa
-- **Conferir** se o chat está usando a action `sendMessage` (Gemini + tools) e não a rota `/api/chat` (N8N). O componente `chat-interface.tsx` chama `sendMessage`; se em algum ambiente a rota N8N for usada, o comportamento proativo depende do fluxo no N8N.
+- **Conferir** se o cliente usa a action `sendMessage` (recomendado) ou `POST /api/chat`, que por sua vez delega à mesma `sendMessage` (Gemini + tools). O componente `chat-interface.tsx` chama `sendMessage` diretamente.
 - **Reforçar prompt**: Incluir mais um exemplo negativo no system prompt: "NUNCA responda: 'Preciso analisar o estoque para...' — em vez disso, chame analyzeStock e depois responda."
 - **Fallback no código** (opcional): Em `chat.ts`, detectar intenções como "promoção" / "indique produtos" e injetar uma primeira "tool call" forçada (ex.: chamar `analyzeStock({ filterType: 'excess_promo' })` antes de enviar ao modelo) e passar o resultado no contexto. Só recomendado se o ajuste de prompt não for suficiente.
 

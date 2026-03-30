@@ -63,8 +63,14 @@ export async function getChatHistory(userId: string, limit = 100): Promise<ChatS
                     messages: [],
                     last_activity: row.created_at
                 };
+            } else {
+                const rowTime = new Date(row.created_at).getTime();
+                const prevLast = new Date(sessionsMap[sid].last_activity).getTime();
+                if (rowTime > prevLast) {
+                    sessionsMap[sid].last_activity = row.created_at;
+                }
             }
-            
+
             // Só adiciona mensagens de user e assistant (ignora system)
             if (row.role === 'user' || row.role === 'assistant') {
                 sessionsMap[sid].messages.push({

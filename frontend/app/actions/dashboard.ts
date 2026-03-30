@@ -7,7 +7,6 @@ export async function getMorningBriefingStats() {
     const { data: criticalItems, error: errorCritical } = await supabase
         .from('dados_estoque')
         .select('custo, estoque_atual, media_diaria_venda, preco, status_ruptura')
-        .eq('tipo_registro', 'DETALHE')
         .or('status_ruptura.ilike.%Ruptura%,status_ruptura.ilike.%Crítico%');
 
     const ruptureCount = criticalItems?.length || 0;
@@ -22,7 +21,6 @@ export async function getMorningBriefingStats() {
     const { data: excessItems, error: errorExcess } = await supabase
         .from('dados_estoque')
         .select('custo, estoque_atual, valor_estoque_custo')
-        .eq('tipo_registro', 'DETALHE')
         .ilike('status_ruptura', '%Excesso%');
 
     const excessCount = excessItems?.length || 0;

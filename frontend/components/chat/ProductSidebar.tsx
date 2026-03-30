@@ -288,7 +288,7 @@ export function ProductSidebar({ isOpen, onClose }: ProductSidebarProps) {
                     ...product.rawData
                 }
             }));
-            if (window.innerWidth < 1024) onClose();
+            if (window.innerWidth < 768) onClose();
         } catch (err) {
             console.error("Erro ao enviar produto:", err);
         }
@@ -298,7 +298,7 @@ export function ProductSidebar({ isOpen, onClose }: ProductSidebarProps) {
         window.dispatchEvent(new CustomEvent('chat:load-session', {
             detail: { sessionId }
         }));
-        if (window.innerWidth < 1024) onClose();
+        if (window.innerWidth < 768) onClose();
     };
 
 
@@ -324,7 +324,7 @@ export function ProductSidebar({ isOpen, onClose }: ProductSidebarProps) {
             }
         }));
 
-        if (window.innerWidth < 1024) onClose();
+        if (window.innerWidth < 768) onClose();
     };
 
     if (!isOpen) return null;
@@ -333,12 +333,12 @@ export function ProductSidebar({ isOpen, onClose }: ProductSidebarProps) {
         <>
             {/* Overlay mobile */}
             <div
-                className="fixed inset-0 bg-black/50 z-40 lg:hidden"
+                className="fixed inset-0 bg-black/50 z-40 md:hidden"
                 onClick={onClose}
             />
 
-            {/* Sidebar */}
-            <aside className="fixed lg:relative left-0 top-0 h-full w-[85vw] max-w-80 sm:w-80 bg-card border-r border-border z-50 flex flex-col">
+            {/* Sidebar: drawer fixo só em mobile; em md+ fica no fluxo (sem fixed na viewport) */}
+            <aside className="max-md:fixed max-md:left-0 max-md:top-0 max-md:z-50 md:relative md:z-50 flex h-full w-[85vw] max-w-80 shrink-0 flex-col border-r border-border bg-card sm:w-80">
                 {/* Tabs - Histórico desabilitado temporariamente */}
                 <div className="flex border-b border-border">
                     {/* Aba Histórico removida temporariamente
@@ -367,7 +367,7 @@ export function ProductSidebar({ isOpen, onClose }: ProductSidebarProps) {
                     </button>
                     <button
                         onClick={onClose}
-                        className="p-3 text-muted-foreground hover:text-foreground lg:hidden"
+                        className="p-3 text-muted-foreground hover:text-foreground md:hidden"
                     >
                         <X size={18} />
                     </button>
@@ -545,7 +545,7 @@ export function ProductSidebar({ isOpen, onClose }: ProductSidebarProps) {
                 </div>
 
                 {/* Content Area */}
-                <div className="flex-1 overflow-y-auto relative z-10">
+                <div className="flex-1 min-h-0 overflow-y-auto relative z-10 bg-card scrollbar-theme">
                     {/* HISTORY LIST */}
                     {activeTab === 'history' && (
                         <div className="flex-1 overflow-y-auto">
@@ -553,7 +553,7 @@ export function ProductSidebar({ isOpen, onClose }: ProductSidebarProps) {
                                 <button
                                     onClick={() => {
                                         window.dispatchEvent(new Event('chat:clear-history'));
-                                        if (window.innerWidth < 1024) onClose();
+                                        if (window.innerWidth < 768) onClose();
                                     }}
                                     className="w-full flex items-center justify-center gap-2 py-3 mb-4 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-medium hover:from-purple-700 hover:to-indigo-700 transition-all shadow-md group"
                                 >

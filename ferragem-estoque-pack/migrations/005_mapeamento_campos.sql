@@ -1,6 +1,6 @@
 -- ============================================================
 -- MAPEAMENTO DE CAMPOS: Query → Supabase
--- Para uso no n8n ou script de sincronização
+-- Para uso em pipeline ETL ou script de sincronização
 -- ============================================================
 
 /*
@@ -76,7 +76,7 @@ percentual_ruptura           | percentual_ruptura          | NUMERIC
 
 
 ==============================================================
-CONVERSÕES NECESSÁRIAS NO N8N
+CONVERSÕES NECESSÁRIAS NO PIPELINE
 ==============================================================
 
 1. Campos retornados como STRING que devem ser numéricos:
@@ -85,7 +85,7 @@ CONVERSÕES NECESSÁRIAS NO N8N
    - compras_do_fornecedor, qtd_fornecedores
    - total_produtos, produtos_ruptura, etc.
 
-2. Use parseFloat() ou Number() no n8n:
+2. Use parseFloat() ou Number() no script de transformação:
    
    Exemplo no Code node:
    ```javascript

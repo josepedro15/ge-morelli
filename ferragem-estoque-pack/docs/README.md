@@ -26,8 +26,9 @@ ferragem-estoque-pack/
 └── docs/
     ├── README.md         # Este arquivo
     ├── ARQUITETURA.md    # Fluxo de dados
+    ├── INVENTORY_AUDIT.md # Tabelas inventário/auditoria (007/008) e service role
     ├── LOGICA_CALCULOS.md # Explicação dos cálculos
-    └── N8N_SQL.md        # SQL para n8n
+    └── sync_sql.md       # SQL de sincronização Supabase
 ```
 
 ---
@@ -46,6 +47,10 @@ migrations/004_create_relatorio_fornecedores.sql
 
 -- 3. Criar tabela pedidos_transito
 migrations/006_create_pedidos_transito.sql
+
+-- 4. (Opcional) Inventário / auditoria no app — ver docs/INVENTORY_AUDIT.md
+migrations/007_create_inventory_audit_tables.sql
+migrations/008_inventory_rls_restrictive.sql
 ```
 
 ### 2. Copiar Arquivos TypeScript
@@ -98,7 +103,7 @@ case "estoque":
 Banco Ferragem (Firebird)
          │
          ▼
-   n8n Workflows (3x)
+   Pipeline ETL / job agendado (3 fluxos)
          │
          ▼
    Supabase (3 tabelas)
@@ -119,10 +124,10 @@ Banco Ferragem (Firebird)
 
 ---
 
-## ⏰ n8n - Agendamento
+## ⏰ Agendamento sugerido (ETL)
 
-| Workflow | Horário | Query |
-|----------|---------|-------|
+| Job | Horário (ex.) | Query |
+|-----|-----------------|-------|
 | Sync Estoque | 06:00 | analise_estoque_completa.sql |
 | Sync Fornecedores | 06:05 | relatorio_por_fornecedor.sql |
 | Sync Pedidos | 06:10 | pedidos_em_transito.sql |

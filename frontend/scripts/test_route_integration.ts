@@ -17,27 +17,13 @@ async function testEndpoint() {
         });
 
         if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
+            const errText = await response.text();
+            throw new Error(`HTTP ${response.status}: ${errText}`);
         }
 
-        console.log("Response headers:", response.headers.get('content-type'));
-
-        // Read stream
-        const reader = response.body?.getReader();
-        const decoder = new TextDecoder();
-        let done = false;
-        let text = "";
-
-        while (!done) {
-            const { value, done: doneReading } = await reader!.read();
-            done = doneReading;
-            const chunk = decoder.decode(value, { stream: true });
-            text += chunk;
-            process.stdout.write("."); // Progress dot
-        }
-
-        console.log("\n--- Full Response (Sample) ---");
-        console.log(text.substring(0, 200) + "..."); // Show first 200 chars
+        const text = await response.text();
+        console.log("--- Response (sample) ---");
+        console.log(text.substring(0, 200) + (text.length > 200 ? '...' : ''));
         console.log("\n✅ API Integration Test Passed");
 
     } catch (error: any) {
