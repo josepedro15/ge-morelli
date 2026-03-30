@@ -152,6 +152,94 @@ NÃO USE:
         }
     } as any),
 
+    getDashboardSummary: tool({
+        description: `Retorna um RESUMO EXECUTIVO do estoque com métricas já calculadas do dashboard.
+USE QUANDO:
+- O usuário pedir "análise geral", "saúde do estoque", "como está meu estoque?", "relatório geral", "visão geral", "resumo do estoque".
+- Perguntas amplas que não são sobre um produto específico.
+NÃO USE:
+- Se o usuário perguntar sobre um produto específico (use analyzeStock com specific_item).
+- Se o usuário pedir lista de excesso ou falta (use analyzeStock com excess/low_stock).`,
+        parameters: z.object({}),
+        execute: async () => {
+            try {
+                console.log('[getDashboardSummary] Buscando dados do dashboard...');
+
+                const { getStockData } = await import('@/app/actions/inventory');
+                const { calculateDashboardMetrics } = await import('@/lib/analytics');
+
+                const { produtos } = await getStockData();
+                const metrics = calculateDashboardMetrics(produtos);
+
+                const fmt = (n: number) =>
+                    new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(n);
+                const pct = (n: number) => `${n.toFixed(1)}%`;
+
+                // Resumo compacto para o modelo analisar
+                return {
+                    resumo_financeiro: {
+                        valor_estoque_custo: fmt(metrics.financial.totalInventoryValue),
+                        receita_potencial: fmt(metrics.financial.totalRevenuePotential),
+                        lucro_projetado: fmt(metrics.financial.projectedProfit),
+                        margem_media: pct(metrics.financial.averageMargin),
+                        total_skus: metrics.financial.totalSkuCount,
+                        valor_em_transito: fmt(metrics.financial.totalTransitValue),
+                    },
+                    saude_estoque: {
+                        distribuicao_status: metrics.charts.statusDistribution.map(s => ({
+                            status: s.name,
+                            quantidade: s.value,
+                            percentual: pct((s.value / metrics.financial.totalSkuCount) * 100),
+                        })),
+                        itens_ruptura_critico: metrics.risk.ruptureCount,
+                        itens_excesso: metrics.risk.excessCount,
+                        share_ruptura: pct(metrics.risk.ruptureShare),
+                        share_saudavel: pct(metrics.risk.healthyShare),
+                    },
+                    curva_abc: {
+                        A: { quantidade: metrics.abc.a.count, percentual: pct(metrics.abc.a.percentage), valor_estoque: fmt(metrics.abc.a.value) },
+                        B: { quantidade: metrics.abc.b.count, percentual: pct(metrics.abc.b.percentage), valor_estoque: fmt(metrics.abc.b.value) },
+                        C: { quantidade: metrics.abc.c.count, percentual: pct(metrics.abc.c.percentage), valor_estoque: fmt(metrics.abc.c.value) },
+                    },
+                    tendencias: {
+                        subindo: { quantidade: metrics.trends.subindo.count, percentual: pct(metrics.trends.subindo.percentage) },
+                        estavel: { quantidade: metrics.trends.estavel.count, percentual: pct(metrics.trends.estavel.percentage) },
+                        caindo: { quantidade: metrics.trends.caindo.count, percentual: pct(metrics.trends.caindo.percentage) },
+                    },
+                    alertas: {
+                        produtos_mortos: { quantidade: metrics.alerts.mortos.count, valor_parado: fmt(metrics.alerts.mortos.value) },
+                        liquidar_urgente: { quantidade: metrics.alerts.liquidar.count, valor_parado: fmt(metrics.alerts.liquidar.value) },
+                        ruptura_critico: { quantidade: metrics.risk.ruptureCount },
+                    },
+                    top_5_rupturas_criticas: metrics.topMovers.rupture.map(i => ({
+                        sku: i.id,
+                        nome: i.name,
+                        perda_diaria_estimada: fmt(i.value),
+                        curva: i.classeAbc,
+                    })),
+                    top_5_excessos: metrics.topMovers.excess.map(i => ({
+                        sku: i.id,
+                        nome: i.name,
+                        capital_parado: fmt(i.value),
+                        curva: i.classeAbc,
+                    })),
+                    acoes_prioritarias: metrics.priorityActions.slice(0, 10).map(a => ({
+                        sku: a.id,
+                        nome: a.name,
+                        prioridade: a.prioridade,
+                        curva: a.classeAbc,
+                        estoque_atual: a.estoqueAtual,
+                        dias_cobertura: a.diasCobertura,
+                        tendencia: a.tendencia,
+                    })),
+                };
+            } catch (err: any) {
+                console.error('[getDashboardSummary] Error:', err);
+                return { error: `Erro ao gerar resumo do dashboard: ${err.message}` };
+            }
+        }
+    } as any),
+
     calculatePurchaseNeeds: tool({
         description: `CALCULA SUGESTÃO DE COMPRA TÉCNICA.
 USE QUANDO:

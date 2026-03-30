@@ -106,6 +106,60 @@ export async function sendMessage(
             }
         }
 
+        // Intenção: Análise geral / saúde do estoque → usa getDashboardSummary (dados já calculados)
+        const intentDashboard = /an[aá]lise\s+(da\s+)?sa[uú]de|sa[uú]de\s+do\s+(meu\s+)?estoque|como\s+est[aá]\s+(meu\s+)?estoque|relat[oó]rio\s+geral|vis[aã]o\s+geral|an[aá]lise\s+geral|resumo\s+do\s+estoque|an[aá]lise\s+do\s+estoque|diagnos?tico\s+do\s+estoque|raio[\s-]?x/i.test(msg);
+
+        if (intentDashboard) {
+            try {
+                console.log('[Chat Action] Intent dashboard detectado, chamando getDashboardSummary...');
+                const dashboardResult = await (tools as any).getDashboardSummary.execute({});
+
+                if (dashboardResult?.error) {
+                    return `Erro ao gerar resumo: ${dashboardResult.error}`;
+                }
+
+                // Passa os dados do dashboard para o modelo gerar uma análise executiva
+                const dashboardContext = JSON.stringify(dashboardResult, null, 2);
+                const analysisPrompt = `O usuário pediu uma análise da saúde do estoque. Aqui estão os dados do dashboard já calculados:
+
+${dashboardContext}
+
+Com base nesses dados, gere uma análise executiva em 3 blocos:
+(1) **Onde estou perdendo dinheiro** — use dados de rupturas, share de ruptura, perda diária dos top 5.
+(2) **Onde tenho capital parado** — use dados de excesso, produtos mortos, capital parado dos top 5.
+(3) **2-3 ações que devo priorizar agora** — baseado nas ações prioritárias e tendências.
+Seja direto, use negrito para números e emojis para destaque visual. Use os números reais dos dados.`;
+
+                // Envia para o modelo SEM tools (só análise de texto)
+                const { generateText } = await import('ai');
+                const { getGeminiModel, fallbackModels } = await import('@/lib/gemini');
+                const { systemPrompt } = await import('@/app/actions/systemPrompt');
+
+                for (const modelName of fallbackModels) {
+                    try {
+                        const result = await generateText({
+                            model: getGeminiModel(modelName) as any,
+                            system: systemPrompt,
+                            messages: [{ role: 'user' as const, content: analysisPrompt }],
+                            maxSteps: 1,
+                        } as any);
+
+                        if (result?.text?.trim()) {
+                            return result.text.trim();
+                        }
+                    } catch (e: any) {
+                        console.warn(`[Chat Action] Dashboard analysis model ${modelName} failed:`, e.message);
+                    }
+                }
+
+                // Fallback: se o modelo falhar, retorna dados formatados diretamente
+                const r = dashboardResult;
+                return `## 📊 Raio-X do Estoque\n\n**Financeiro:**\n- Valor em estoque: ${r.resumo_financeiro.valor_estoque_custo}\n- Receita potencial: ${r.resumo_financeiro.receita_potencial}\n- Lucro projetado: ${r.resumo_financeiro.lucro_projetado}\n- Margem média: ${r.resumo_financeiro.margem_media}\n- Total SKUs: ${r.resumo_financeiro.total_skus}\n\n**Saúde:**\n- Ruptura/Crítico: ${r.saude_estoque.itens_ruptura_critico} itens (${r.saude_estoque.share_ruptura})\n- Excesso: ${r.saude_estoque.itens_excesso} itens\n- Saudável: ${r.saude_estoque.share_saudavel}\n\n**Curva ABC:**\n- A: ${r.curva_abc.A.quantidade} itens (${r.curva_abc.A.valor_estoque})\n- B: ${r.curva_abc.B.quantidade} itens (${r.curva_abc.B.valor_estoque})\n- C: ${r.curva_abc.C.quantidade} itens (${r.curva_abc.C.valor_estoque})`;
+            } catch (e: any) {
+                logger.error("Chat dashboard intent error:", e);
+            }
+        }
+
         // Intenção clara: servidor escolhe o filtro e chama a ferramenta direto (sem depender do modelo)
         const intentPromo = /indique|indica|me d[eê]|quero\s+(ver\s+)?(os\s+)?(3\s+)?(produtos?|itens?)|(3\s+)?produtos?\s+para\s+(fazer\s+)?(uma\s+)?promoção|produtos?\s+para\s+promoção|itens?\s+para\s+liquidação|liquidação|colocar\s+em\s+promo/i.test(msg);
         const intentFalta = /o\s+que\s+est[aá]\s+em\s+falta|o\s+que\s+(preciso\s+)?repor|o\s+que\s+comprar|itens?\s+em\s+falta|estoque\s+em\s+falta|o\s+que\s+falta|reporem|em\s+ruptura/i.test(msg);
