@@ -1,0 +1,12 @@
+{
+  "name": "gerente-de-estoque",
+  "private": true,
+  "workspaces": ["frontend"],
+  "scripts": {
+    "build": "npm run build -w frontend",
+    "dev": "npm run dev -w frontend",
+    "start": "npm run start -w frontend",
+    "lint": "npm run lint -w frontend",
+    "test": "npm run test -w frontend"
+  }
+}
